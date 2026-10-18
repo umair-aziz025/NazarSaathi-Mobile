@@ -4,10 +4,17 @@ apply plugin: 'expo-module-gradle-plugin'
 group = 'org.nazarsaathi'
 version = '1.0.0'
 
+// This is a local app module, not a library intended for Maven publication.
+expoModule {
+  canBePublished false
+}
+
 android {
   namespace "org.nazarsaathi.vision"
   defaultConfig {
     minSdkVersion 24
+    versionCode 1
+    versionName "1.0.0"
   }
 }
 
