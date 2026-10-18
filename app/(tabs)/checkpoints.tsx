@@ -9,6 +9,7 @@ import {
   Pressable,
   ScrollView,
   ActivityIndicator,
+  Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -241,24 +242,6 @@ export default function CheckpointsScreen() {
             {scanNotice}
           </Text>
         ) : null}
-        {scannerOpen && cameraPermission?.granted ? (
-          <View style={[styles.scannerFrame, { borderColor: palette.primary }]}>
-            <CameraView
-              style={StyleSheet.absoluteFillObject}
-              facing="back"
-              onBarcodeScanned={handleBarcodeScanned}
-              barcodeScannerSettings={{ barcodeTypes: ['qr', 'code128', 'ean13'] }}
-            />
-            <View pointerEvents="none" style={styles.scannerMessage}>
-              <Text style={styles.scannerMessageText}>
-                {lang === 'ur'
-                  ? 'کوڈ کو کیمرے کے سامنے رکھیں۔ اسکین کے بعد یہ خود بند ہو جائے گا۔'
-                  : 'Point the camera at a QR code or barcode. The scanner closes after reading.'}
-              </Text>
-            </View>
-          </View>
-        ) : null}
-
         {loading ? (
           <View style={styles.loadingWrap}>
             <ActivityIndicator color={palette.primary} size="large" />
@@ -428,6 +411,46 @@ export default function CheckpointsScreen() {
         <View style={{ height: SPACING.xxl }} />
       </ScrollView>
 
+      <Modal
+        visible={scannerOpen && !!cameraPermission?.granted}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setScannerOpen(false)}
+        statusBarTranslucent
+      >
+        <View style={styles.scannerModal}>
+          {scannerOpen && cameraPermission?.granted ? (
+            <CameraView
+              style={StyleSheet.absoluteFillObject}
+              facing="back"
+              onCameraReady={() => setScanNotice(null)}
+              onMountError={e => setScanNotice(e.message)}
+              onBarcodeScanned={handleBarcodeScanned}
+              barcodeScannerSettings={{ barcodeTypes: ['qr', 'code128', 'ean13'] }}
+            />
+          ) : null}
+          <SafeAreaView style={styles.scannerOverlay} pointerEvents="box-none">
+            <Text accessibilityRole="header" style={styles.scannerHeading}>
+              {lang === 'ur' ? 'کیو آر / بارکوڈ اسکینر' : 'QR / barcode scanner'}
+            </Text>
+            <View style={styles.scannerFooter}>
+              <Text style={styles.scannerMessageText}>
+                {lang === 'ur'
+                  ? 'کوڈ کیمرے کے سامنے رکھیں۔ یہ حقیقی مقام ثابت نہیں کرتا۔'
+                  : 'Point your camera at a code. A QR tag does not verify your location.'}
+              </Text>
+              {scanNotice ? <Text style={{color:'#FFFFFF',marginTop:9}}>{scanNotice}</Text> : null}
+              <Pressable accessibilityRole="button"
+                accessibilityLabel={lang === 'ur' ? 'اسکینر بند کریں' : 'Close scanner'}
+                onPress={() => setScannerOpen(false)} style={styles.scannerClose}>
+                <Text style={{color:'#FFFFFF',fontFamily:'Jakarta-Bold',fontSize:17}}>
+                  {lang === 'ur' ? 'بند کریں' : 'Close scanner'}
+                </Text>
+              </Pressable>
+            </View>
+          </SafeAreaView>
+        </View>
+      </Modal>
       {speaking ? (
         <View
           style={[styles.speakingPill, { backgroundColor: palette.primary }]}
@@ -468,6 +491,11 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 15,
   },
+  scannerModal: {flex:1,backgroundColor:'#071923'},
+  scannerOverlay: {flex:1,justifyContent:'space-between',paddingHorizontal:16,paddingTop:26,paddingBottom:20},
+  scannerHeading: {color:'#FFFFFF',fontSize:22,fontFamily:'Jakarta-ExtraBold',textAlign:'center',backgroundColor:'rgba(3,25,31,.79)',padding:15,borderRadius:14},
+  scannerFooter: {backgroundColor:'rgba(3,25,31,.79)',padding:14,borderRadius:16},
+  scannerClose: {backgroundColor:'#087566',padding:17,borderRadius:13,alignItems:'center',marginTop:12},
   scannerFrame: {
     height: 300,
     borderRadius: RADIUS.lg,

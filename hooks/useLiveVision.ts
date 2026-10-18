@@ -39,7 +39,7 @@ export function useLiveVision({
   const [lastRead, setLastRead] = useState('');
   const [samples, setSamples] = useState(0);
   const busy = useRef(false);
-  const foreground = useRef(AppState.currentState === 'active');
+  const foreground = useRef(AppState.currentState !== 'background');
   const epoch = useRef(0);
   const lastSpoken = useRef(0);
   const lastSignature = useRef('');

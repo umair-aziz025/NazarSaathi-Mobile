@@ -228,23 +228,30 @@ export default function VisionScreen(){
           onCameraReady={()=>{setReady(true);setCameraError('');}}
           onMountError={e=>{setReady(false);setCameraError(e.message);}} />
       ) : null}
-      <SafeAreaView edges={['top','bottom']} style={styles.modalOverlay} pointerEvents="box-none"
+      <View pointerEvents="none" style={StyleSheet.absoluteFillObject}
         onLayout={e=>{const {width,height}=e.nativeEvent.layout;
           setDimensions(v=>v.width===width&&v.height===height?v:{width,height});}}>
+        {mode==='look'&&boxes.map(b=>b.position&&<View key={b.key}
+          style={[styles.box,{left:b.position.left,top:b.position.top,width:b.position.width,height:b.position.height}]}>
+          <Text style={styles.boxTitle}>{b.label}</Text>
+        </View>)}
+      </View>
+      <SafeAreaView edges={['top','bottom']} style={styles.modalOverlay} pointerEvents="box-none">
         <View style={styles.modalHeader}>
           <View style={{flex:1}}>
             <Text style={styles.modalHeading}>{mode==='reading'?'READ TEXT':'VISION CAMERA'}</Text>
             <Text style={styles.modalNote}>{cameraError ? cameraError : ready ? 'Camera ready · Tap Analyze to identify' : 'Opening camera…'}</Text>
           </View>
+          <Pressable accessibilityRole="button"
+            accessibilityLabel={voice.listening?'Stop microphone':'Speak camera command'}
+            onPress={()=>{if(voice.listening)voice.stop();else{stopSpeaking();setTimeout(()=>{void voice.start();},260);}}}
+            style={styles.modalClose}>
+            {voice.listening?<Mic color="#FFFFFF" size={22}/>:<MicOff color="#FFFFFF" size={22}/>}
+          </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Close camera" onPress={stop}
             style={styles.modalClose}><Text style={{color:'#FFFFFF',fontWeight:'700'}}>Close</Text></Pressable>
         </View>
-        <View pointerEvents="none" style={{flex:1}}>
-          {mode==='look'&&boxes.map(b=>b.position&&<View key={b.key}
-            style={[styles.box,{left:b.position.left,top:b.position.top,width:b.position.width,height:b.position.height}]}>
-              <Text style={styles.boxTitle}>{b.label}</Text>
-            </View>)}
-        </View>
+        <View pointerEvents="none" style={{flex:1}}/>
         <View style={styles.modalFooter}>
           <Text style={{color:'#FFFFFF',textAlign:'center',marginBottom:9,fontSize:12}}>
             {vision.error?'Recognition error: '+vision.error:

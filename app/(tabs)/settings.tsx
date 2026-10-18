@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCameraPermissions } from 'expo-camera';
-import { Check, Camera, Languages, Mic, ShieldCheck, SlidersHorizontal, Speaker, RefreshCw } from 'lucide-react-native';
+import { Check, Camera, Mic, ShieldCheck, SlidersHorizontal, RefreshCw } from 'lucide-react-native';
 import { useAppSettings, useLang } from '@/hooks/useAppSettings';
 import type { AppSettings } from '@/lib/types';
 import { logUsage } from '@/lib/supabase';
