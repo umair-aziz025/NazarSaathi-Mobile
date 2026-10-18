@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useIsFocused, useLocalSearchParams } from 'expo-router';
@@ -21,6 +21,7 @@ export default function VisionScreen(){
  const [permission,requestPermission]=useCameraPermissions();
  const [active,setActive]=useState(false),[ready,setReady]=useState(false);
  const [cameraError,setCameraError]=useState('');
+ const [fullscreen,setFullscreen]=useState(false);
  const [dimensions,setDimensions]=useState({width:0,height:0});
  const [mode,setMode]=useState<'look'|'reading'>(settings.visionMode);
  const camera=useRef<CameraView|null>(null);
@@ -38,13 +39,13 @@ export default function VisionScreen(){
     announceLocalized('Camera permission was denied. Enable it in system settings to use vision.','کیمرے کی اجازت نہیں ملی۔');
     return;
    }
-   setCameraError('');setReady(false);setActive(true);
+   setCameraError('');setReady(false);setActive(true);setFullscreen(true);
    announceLocalized('Camera started. Objects are checked periodically. Results are only approximate and do not show whether a route is safe.',
     'کیمرہ شروع ہے۔ چیزوں کا وقفے وقفے سے جائزہ لیا جا رہا ہے۔ یہ محفوظ راستے کی ضمانت نہیں۔');
   }catch(e){announceLocalized('Unable to start the camera.','کیمرہ شروع نہیں ہو سکا۔');}
  },[permission,requestPermission,announceLocalized]);
  const stop=useCallback(()=>{
-  setActive(false);setReady(false);voice.stop();
+  setActive(false);setReady(false);setFullscreen(false);voice.stop();
   announceLocalized('Camera stopped.','کیمرہ بند کر دیا گیا ہے۔');
  },[announceLocalized,voice.stop]);
  const analyze=useCallback(async(read:boolean)=>{
@@ -154,11 +155,12 @@ export default function VisionScreen(){
    </View>
    <View style={[styles.stage,{height:Math.max(265,Math.min(425,screenHeight*.47))}]}
     onLayout={e=>{const {width,height}=e.nativeEvent.layout;setDimensions(v=>v.width===width&&v.height===height?v:{width,height});}}>
-    {running?<CameraView ref={camera} style={{flex:1,width:'100%',height:'100%'}}
-      facing={settings.cameraFacing} zoom={Math.min(1,Math.max(0,(settings.zoom-1)/2))}
-      animateShutter={false}
-      onCameraReady={()=>{setReady(true);setCameraError('');}}
-      onMountError={e=>{setReady(false);setCameraError(e.message);}} />:
+    {running?<View style={[styles.empty,{backgroundColor:'#123F42'}]}>
+      <Camera color="#C7FFE6" size={50}/>
+      <Text style={styles.emptyTitle}>Camera active</Text>
+      <Text style={styles.emptyBody}>Open the full-screen camera for a more reliable Android preview.</Text>
+      <Button palette={palette} onPress={()=>setFullscreen(true)} style={{marginTop:15}}>Open live camera</Button>
+    </View>:
       <LinearGradient colors={['#173B42','#101D2F','#0C1524']} style={styles.empty}>
         <ScanEye color="#A2F3D0" size={75} strokeWidth={1.2}/>
         <Text style={styles.emptyTitle}>Your eyes, reimagined.</Text>
@@ -215,6 +217,60 @@ export default function VisionScreen(){
    </View>
    <View style={{height:112}}/>
   </ScrollView>
+  <Modal visible={fullscreen && running} animationType="slide"
+    presentationStyle="fullScreen" statusBarTranslucent onRequestClose={stop}>
+    <View style={styles.cameraModal}>
+      {fullscreen && running ? (
+        <CameraView ref={camera} style={StyleSheet.absoluteFillObject}
+          facing={settings.cameraFacing}
+          zoom={Math.min(1,Math.max(0,(settings.zoom-1)/2))}
+          animateShutter={false}
+          onCameraReady={()=>{setReady(true);setCameraError('');}}
+          onMountError={e=>{setReady(false);setCameraError(e.message);}} />
+      ) : null}
+      <SafeAreaView edges={['top','bottom']} style={styles.modalOverlay} pointerEvents="box-none"
+        onLayout={e=>{const {width,height}=e.nativeEvent.layout;
+          setDimensions(v=>v.width===width&&v.height===height?v:{width,height});}}>
+        <View style={styles.modalHeader}>
+          <View style={{flex:1}}>
+            <Text style={styles.modalHeading}>{mode==='reading'?'READ TEXT':'VISION CAMERA'}</Text>
+            <Text style={styles.modalNote}>{cameraError ? cameraError : ready ? 'Camera ready · Tap Analyze to identify' : 'Opening camera…'}</Text>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close camera" onPress={stop}
+            style={styles.modalClose}><Text style={{color:'#FFFFFF',fontWeight:'700'}}>Close</Text></Pressable>
+        </View>
+        <View pointerEvents="none" style={{flex:1}}>
+          {mode==='look'&&boxes.map(b=>b.position&&<View key={b.key}
+            style={[styles.box,{left:b.position.left,top:b.position.top,width:b.position.width,height:b.position.height}]}>
+              <Text style={styles.boxTitle}>{b.label}</Text>
+            </View>)}
+        </View>
+        <View style={styles.modalFooter}>
+          <Text style={{color:'#FFFFFF',textAlign:'center',marginBottom:9,fontSize:12}}>
+            {vision.error?'Recognition error: '+vision.error:
+              vision.status==='detected'?'Recognized broad object categories':
+              settings.autoScanEnabled?'Automatic snapshots every ~8s; preview may pause':
+              'Live preview · analysis when you tap'}
+          </Text>
+          <View style={{flexDirection:'row',gap:10}}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Flip camera"
+              onPress={flip} style={styles.modalSmallButton}><FlipHorizontal color="#FFFFFF" size={22}/></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={mode==='reading'?'Read text':'Analyze now'}
+              disabled={!ready || !vision.available}
+              onPress={()=>{void analyze(mode==='reading');}}
+              style={[styles.modalAnalyze,{opacity:ready?1:.55}]}>
+              <ScanEye color="#FFFFFF" size={22}/>
+              <Text style={{color:'#FFFFFF',fontFamily:'Jakarta-Bold',fontSize:16}}>
+                {mode==='reading'?'Read text':'Analyze now'}
+              </Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Stop camera"
+              onPress={stop} style={styles.modalSmallButton}><CameraOff color="#FFFFFF" size={22}/></Pressable>
+          </View>
+        </View>
+      </SafeAreaView>
+    </View>
+  </Modal>
  </SafeAreaView>;
 }
 function Tool({label,onPress,palette,children}:{label:string;onPress:()=>void;palette:any;children:React.ReactNode}){
@@ -224,6 +280,15 @@ function Tool({label,onPress,palette,children}:{label:string;onPress:()=>void;pa
  </Pressable>;
 }
 const styles=StyleSheet.create({
+ cameraModal:{flex:1,backgroundColor:'#071923'},
+ modalOverlay:{flex:1,justifyContent:'space-between',paddingHorizontal:15},
+ modalHeader:{marginTop:25,flexDirection:'row',alignItems:'center',backgroundColor:'rgba(3,29,33,.78)',padding:14,borderRadius:14,gap:12},
+ modalHeading:{color:'#FFFFFF',fontSize:18,fontFamily:'Jakarta-ExtraBold'},
+ modalNote:{color:'#E1F8F0',fontSize:12,marginTop:5},
+ modalClose:{padding:12,borderRadius:12,backgroundColor:'#087566'},
+ modalFooter:{backgroundColor:'rgba(3,29,33,.78)',borderRadius:18,padding:14,marginBottom:12},
+ modalSmallButton:{width:52,minHeight:53,alignItems:'center',justifyContent:'center',backgroundColor:'#285A5C',borderRadius:14},
+ modalAnalyze:{flex:1,minHeight:53,flexDirection:'row',gap:8,alignItems:'center',justifyContent:'center',backgroundColor:'#087566',borderRadius:14},
  page:{paddingHorizontal:17,paddingTop:12,paddingBottom:20,maxWidth:760,alignSelf:'center',width:'100%'},
  head:{flexDirection:'row',alignItems:'center',gap:10,marginBottom:17},
  kicker:{fontSize:10,fontFamily:'Jakarta-Bold',letterSpacing:1.5},

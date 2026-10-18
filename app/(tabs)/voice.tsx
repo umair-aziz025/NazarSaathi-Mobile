@@ -66,7 +66,7 @@ export default function VoiceScreen() {
   // Pulse animation while listening.
   useEffect(() => {
     if (sr.listening) {
-      Animated.loop(
+      const animation = Animated.loop(
         Animated.sequence([
           Animated.timing(pulse, {
             toValue: 1,
@@ -81,10 +81,11 @@ export default function VoiceScreen() {
             easing: Easing.in(Easing.ease),
           }),
         ])
-      ).start();
-    } else {
-      Animated.timing(pulse, { toValue: 0, duration: 200, useNativeDriver: true }).start();
+      );
+      animation.start();
+      return () => animation.stop();
     }
+    Animated.timing(pulse, { toValue: 0, duration: 200, useNativeDriver: true }).start();
   }, [sr.listening, pulse]);
 
   const dispatchCommand = useCallback(
@@ -241,27 +242,30 @@ export default function VoiceScreen() {
     [update, announceLocalized, speak, lang, router]
   );
 
-  // Handle a finalized transcript.
+  // Process each ASR result once, even when settings or TTS trigger rerenders.
+  const processedResultId = useRef(0);
+  const recentCommand = useRef({action:'', time:0});
   useEffect(() => {
-    if (!sr.transcript) return;
+    if (!focused || !sr.transcript || sr.resultId === processedResultId.current) return;
+    processedResultId.current = sr.resultId;
     const result = parseVoiceCommand(sr.transcript, lang);
-    const entry: LogEntry = {
-      text: sr.transcript,
-      action: result.action,
-      matched: result.matched,
-      time: Date.now(),
-    };
-    setHistory((h) => [entry, ...h].slice(0, 8));
-    logUsage('voice_command', lang, result.action);
-    dispatchCommand(result.action, result.rawText);
-  }, [sr.transcript, lang, dispatchCommand]);
+    const now = Date.now();
+    if (recentCommand.current.action === result.action && now - recentCommand.current.time < 4500) return;
+    recentCommand.current = {action: result.action, time:now};
+    setHistory(h => [{text:sr.transcript,action:result.action,matched:result.matched,time:now}, ...h].slice(0,8));
+    logUsage('voice_command',lang,result.action);
+    dispatchCommand(result.action,result.rawText);
+  }, [sr.resultId, sr.transcript, focused, lang, dispatchCommand]);
 
   const onMicTap = useCallback(() => {
-    haptic('medium');
-    stopSpeaking();
+    if (speaking) {
+      stopSpeaking();
+      setTimeout(()=>{void sr.start();},250);
+    } else {
+      void sr.start();
+    }
     sr.clearTranscript();
-    void sr.start();
-  }, [sr, stopSpeaking]);
+  }, [speaking, sr.start, sr.clearTranscript, stopSpeaking]);
 
   const unsupportedOnNative = !sr.supported;
   const submitText = (value: string) => {
@@ -303,7 +307,7 @@ export default function VoiceScreen() {
         <Text style={styles.micTitle}>{unsupportedOnNative?(lang==='ur'?'وائس ان پٹ ابھی دستیاب نہیں':'Speech unavailable on this build'):(sr.listening?(lang==='ur'?'سن رہا ہوں':'Listening now'):(lang==='ur'?'بولنے کے لیے ٹیپ کریں':'Tap to speak'))}</Text>
         <Text style={styles.micCaption}>{unsupportedOnNative?
           (lang==='ur'?'آپ ابھی ٹائپ کر کے کمانڈ دے سکتے ہیں۔':'Voice-to-text needs a native speech recognition module. Try typed commands below.'):
-          (lang==='ur'?'حکم دیں، پھر نتیجہ سنیں':'Speak a command, then hear the response.')}</Text>
+          (lang==='ur'?'ایک حکم بولیں، پھر دوبارہ مائیک دبائیں۔':'One spoken command per tap. Tap again for the next command.')}</Text>
        </View>
        <View style={styles.voiceFooter}><AudioLines color="#9EF4D3" size={18}/><Text style={styles.voiceFooterText}>URDU + ENGLISH OUTPUT</Text><View style={styles.waveBars}><View style={[styles.waveBar,{height:7}]}/><View style={[styles.waveBar,{height:18}]}/><View style={[styles.waveBar,{height:12}]}/><View style={[styles.waveBar,{height:23}]}/><View style={[styles.waveBar,{height:9}]}/></View></View>
       </LinearGradient>

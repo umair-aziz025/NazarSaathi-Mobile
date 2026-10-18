@@ -29,7 +29,7 @@ export default function OnboardingScreen(){
     if(!micAllowed)micAllowed=await requestNativeMicrophone();
     setMicGranted(micAllowed);
   }catch{}
-  update({onboarded:true});
+  update({onboarded:true,permissionsOnboarded:true});
   logUsage('onboarding_complete',lang);
   speak(lang==='ur'
     ? 'نظر ساتھی تیار ہے۔ وائس ٹیب کھول کر مائیک دبائیں اور ایک حکم بولیں۔'

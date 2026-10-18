@@ -25,7 +25,7 @@ export default function SettingsScreen() {
   }, []);
   useEffect(() => { void refreshMic(); logUsage('settings_view', lang); }, [lang, refreshMic]);
 
-  const choose = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
+  const choose = <K extends keyof AppSettings,>(key: K, value: AppSettings[K]) => {
     if (settings[key] === value) return;
     update({[key]: value} as Partial<AppSettings>);
     if (key === 'language') {

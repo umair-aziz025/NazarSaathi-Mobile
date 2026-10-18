@@ -21,6 +21,7 @@ export type AppSettings = {
   zoom: number;
   cameraFacing: CameraFacing;
   onboarded: boolean;
+  permissionsOnboarded: boolean;
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -34,6 +35,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   zoom: 1,
   cameraFacing: 'back',
   onboarded: false,
+  permissionsOnboarded: false,
 };
 
 export type DetectedObject = {

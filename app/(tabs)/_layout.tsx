@@ -9,7 +9,7 @@ export default function TabLayout(){
   const lang=useLang();
   const insets=useSafeAreaInsets();
   if(!loaded)return null;
-  if(!settings.onboarded)return <Redirect href="/onboarding"/>;
+  if(!settings.onboarded || !settings.permissionsOnboarded)return <Redirect href="/onboarding"/>;
   const items=[
     {name:'index',title:t('home',lang),icon:Home},
     {name:'vision',title:t('vision',lang),icon:ScanEye},
