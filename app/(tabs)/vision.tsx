@@ -7,8 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Camera, CameraOff, FlipHorizontal, Mic, MicOff, ScanEye, ShieldAlert, Volume2, ZoomIn, ZoomOut, BookOpenText } from 'lucide-react-native';
 import { useAppSettings, useLang } from '@/hooks/useAppSettings';
 import { useLiveVision } from '@/hooks/useLiveVision';
-import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
-import { parseVoiceCommand } from '@/lib/voiceCommands';
+import { useVoiceAssistant } from '@/hooks/useVoiceAssistant';
 import { fitDetectionBox } from '@/lib/visionGeometry';
 import { nativeVisionAvailable } from '@/lib/nativeVision';
 import { Button } from '@/components/Button';
@@ -17,7 +16,7 @@ import { haptic } from '@/lib/haptics';
 
 export default function VisionScreen(){
  const {settings,update,announceLocalized,palette,speaking,stopSpeaking}=useAppSettings();
- const lang=useLang(),focused=useIsFocused(),params=useLocalSearchParams<{command?:string}>();
+ const lang=useLang(),focused=useIsFocused(),params=useLocalSearchParams<{command?:string;request?:string}>();
  const [permission,requestPermission]=useCameraPermissions();
  const [active,setActive]=useState(false),[ready,setReady]=useState(false);
  const [cameraError,setCameraError]=useState('');
@@ -26,7 +25,7 @@ export default function VisionScreen(){
  const [mode,setMode]=useState<'look'|'reading'>(settings.visionMode);
  const camera=useRef<CameraView|null>(null);
  const {width:screenWidth,height:screenHeight}=useWindowDimensions();
- const voice=useSpeechRecognition(lang,speaking);
+ const voice=useVoiceAssistant();
  const running=active&&focused&&!!permission?.granted;
  const vision=useLiveVision({
   camera,active:running,ready,facing:settings.cameraFacing,language:lang,
@@ -39,15 +38,19 @@ export default function VisionScreen(){
     announceLocalized('Camera permission was denied. Enable it in system settings to use vision.','کیمرے کی اجازت نہیں ملی۔');
     return;
    }
+   if(active){
+     setFullscreen(true);
+     return;
+   }
    setCameraError('');setReady(false);setActive(true);setFullscreen(true);
-   announceLocalized('Camera started. Objects are checked periodically. Results are only approximate and do not show whether a route is safe.',
+   announceLocalized('Camera started. Speak 'describe my surroundings' or enable automatic analysis for spoken results. Results are only approximate and do not show whether a route is safe.',
     'کیمرہ شروع ہے۔ چیزوں کا وقفے وقفے سے جائزہ لیا جا رہا ہے۔ یہ محفوظ راستے کی ضمانت نہیں۔');
   }catch(e){announceLocalized('Unable to start the camera.','کیمرہ شروع نہیں ہو سکا۔');}
- },[permission,requestPermission,announceLocalized]);
+ },[permission,requestPermission,announceLocalized,active]);
  const stop=useCallback(()=>{
-  setActive(false);setReady(false);setFullscreen(false);voice.stop();
+  setActive(false);setReady(false);setFullscreen(false);
   announceLocalized('Camera stopped.','کیمرہ بند کر دیا گیا ہے۔');
- },[announceLocalized,voice.stop]);
+ },[announceLocalized]);
  const analyze=useCallback(async(read:boolean)=>{
   if(!running||!ready){announceLocalized('Start the camera and wait until the preview is ready.','پہلے کیمرہ شروع کریں۔');return;}
   if(read && lang==='ur')announceLocalized('Reading currently supports printed English text, not Urdu script.','اس وقت صرف انگریزی متن کی شناخت دستیاب ہے۔');
@@ -60,64 +63,32 @@ export default function VisionScreen(){
  const zoom=useCallback((delta:number)=>{
   update({zoom:Math.max(1,Math.min(3,settings.zoom+delta))});
  },[update,settings.zoom]);
- const handleCommand=useCallback((phrase:string)=>{
-  const parsed=parseVoiceCommand(phrase,lang);
-  switch(parsed.action){
-   case 'enable_vision':case 'start_camera':void start();break;
-   case 'stop_camera':stop();break;
-   case 'flip_camera':flip();break;
-   case 'front_camera':update({cameraFacing:'front'});setReady(false);break;
-   case 'back_camera':update({cameraFacing:'back'});setReady(false);break;
-   case 'zoom_in':zoom(.5);break;
-   case 'zoom_out':zoom(-.5);break;
-   case 'reading_mode':case 'start_reading':case 'read_this':case 'take_picture_read':
-     setMode('reading');update({visionMode:'reading'});
-     if(parsed.action==='read_this'||parsed.action==='take_picture_read')void analyze(true);
-     break;
-   case 'look_mode':setMode('look');update({visionMode:'look'});break;
-   case 'next_mode':case 'previous_mode':
-     setMode(m=>m==='look'?'reading':'look');break;
-   case 'pause_descriptions':update({narrationEnabled:false});announceLocalized('Automatic descriptions paused.','مسلسل بیان بند کیا گیا۔');break;
-   case 'describe_continuously':update({narrationEnabled:true});announceLocalized('Descriptions enabled.','مسلسل بیان شروع ہوا۔');break;
-   case 'what_is_in_front':case 'capture':void analyze(false);break;
-   case 'speak_urdu':update({language:'ur'});break;
-   case 'speak_english':update({language:'en'});break;
-   case 'light_theme':update({theme:'light'});break;
-   case 'dark_theme':update({theme:'dark'});break;
-   case 'help':case 'available_functions':
-     announceLocalized('Try: start camera, capture and analyze, read this, zoom in, switch camera, speak Urdu, or stop descriptions.',
-       'کہیں: کیمرہ چلاؤ، تصویر کھینچو، یہ پڑھو، زوم بڑھاؤ، اردو بولو، یا بیان بند کرو۔');break;
-   default:announceLocalized('I did not understand that command. Say help for options.','میں یہ حکم نہیں سمجھا۔ مدد کہیں۔');
-  }
- },[lang,start,stop,flip,zoom,update,analyze,announceLocalized]);
- const processedResult = useRef(0);
- useEffect(()=>{
-  if(!focused||!voice.transcript||voice.resultId===processedResult.current)return;
-  processedResult.current=voice.resultId;
-  handleCommand(voice.transcript);
- },[voice.resultId,voice.transcript,focused,handleCommand]);
  const incoming=useRef('');
  useEffect(()=>{
-  const c=typeof params.command==='string'?params.command:'';
-  if(!c||c===incoming.current)return;
-  incoming.current=c;
-  if(c==='stop'){stop();return;}
-  if(c==='read'||c==='reading'){setMode('reading');update({visionMode:'reading'});}
-  else {setMode('look');update({visionMode:'look'});}
-  void start();
- },[params.command,start,stop,update]);
- useEffect(()=>{if(!focused){voice.stop();}},[focused,voice.stop]);
- // A single spoken instruction from the Voice tab can launch camera + OCR.
+   const command=typeof params.command==='string'?params.command:'';
+   const request=typeof params.request==='string'?params.request:'';
+   if(!command || !request || incoming.current===request)return;
+   incoming.current=request;
+   if(command==='stop'){stop();return;}
+   if(command==='read'||command==='reading'){setMode('reading');update({visionMode:'reading'});}
+   else {setMode('look');update({visionMode:'look'});}
+   void start();
+ },[params.command,params.request,start,stop,update]);
+ // Requests have unique IDs, so repeated "describe scene" commands are not lost.
  const handledAction=useRef('');
  useEffect(()=>{
-  const cmd=typeof params.command==='string'?params.command:'';
-  if(!cmd||handledAction.current===cmd||!ready||!running)return;
-  if(cmd==='read'||cmd==='analyze'){
-    handledAction.current=cmd;
-    const timer=setTimeout(()=>{void vision.takeSample(cmd==='read');},1100);
-    return ()=>clearTimeout(timer);
-  }
- },[params.command,ready,running,vision.takeSample]);
+   const cmd=typeof params.command==='string'?params.command:'';
+   const request=typeof params.request==='string'?params.request:'';
+   if(!request||handledAction.current===request||!ready||!running)return;
+   if(cmd==='read'||cmd==='analyze'){
+     handledAction.current=request;
+     const timer=setTimeout(()=>{void vision.takeSample(cmd==='read');},1000);
+     return ()=>clearTimeout(timer);
+   }
+ },[params.command,params.request,ready,running,vision.takeSample]);
+ useEffect(()=>{
+   if(!focused){setActive(false);setFullscreen(false);setReady(false);}
+ },[focused]);
  const boxes=vision.frame&&dimensions.width>0?vision.frame.objects
   .filter(o=>o.confidence>=.4||!o.hasClass)
   .map((o,i)=>({key:(o.id>=0?String(o.id):String(i)),label:o.label,
@@ -131,10 +102,10 @@ export default function VisionScreen(){
      <Text style={[styles.heading,{color:palette.text}]}>{lang==='ur'?'لائیو ویژن':'Vision studio'}</Text>
      <Text style={{color:palette.textSecondary,fontSize:13}}>On-device, sampled scene recognition · Android</Text>
     </View>
-    <Pressable accessibilityRole="button" accessibilityLabel={voice.listening?'Stop voice commands':'Enable voice commands'}
-     onPress={()=>{if(voice.listening)voice.stop();else void voice.start();}}
+    <Pressable accessibilityRole="button" accessibilityLabel={voice.running?'Disable hands-free voice control':'Enable hands-free voice control'}
+     onPress={()=>{if(voice.running)voice.stop();else void voice.start();}}
      style={[styles.mic,{backgroundColor:palette.primarySoft,borderColor:palette.border}]}>
-     {voice.listening?<Mic color={palette.primary} size={23}/>:<MicOff color={palette.primary} size={23}/>}
+     {voice.running?<Mic color={palette.primary} size={23}/>:<MicOff color={palette.primary} size={23}/>}
     </Pressable>
    </View>
    <View style={styles.modes}>
@@ -243,8 +214,8 @@ export default function VisionScreen(){
             <Text style={styles.modalNote}>{cameraError ? cameraError : ready ? 'Camera ready · Tap Analyze to identify' : 'Opening camera…'}</Text>
           </View>
           <Pressable accessibilityRole="button"
-            accessibilityLabel={voice.listening?'Stop microphone':'Speak camera command'}
-            onPress={()=>{if(voice.listening)voice.stop();else{stopSpeaking();setTimeout(()=>{void voice.start();},260);}}}
+            accessibilityLabel={voice.running?'Disable hands-free voice control':'Enable hands-free voice control'}
+            onPress={()=>{if(voice.running)voice.stop();else{stopSpeaking();setTimeout(()=>{void voice.start();},260);}}}
             style={styles.modalClose}>
             {voice.listening?<Mic color="#FFFFFF" size={22}/>:<MicOff color="#FFFFFF" size={22}/>}
           </Pressable>

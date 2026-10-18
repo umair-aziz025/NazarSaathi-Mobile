@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppSettings, DEFAULT_SETTINGS } from './types';
 
@@ -24,20 +24,20 @@ export function useSettings() {
     })();
   }, []);
 
-  const update = (patch: Partial<AppSettings>) => {
+  const update = useCallback((patch: Partial<AppSettings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...patch };
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
       return next;
     });
-  };
+  }, []);
 
-  const reset = () => {
+  const reset = useCallback(() => {
     setSettings(DEFAULT_SETTINGS);
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_SETTINGS)).catch(
       () => {}
     );
-  };
+  }, []);
 
   return { settings, update, reset, loaded };
 }

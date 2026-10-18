@@ -156,7 +156,8 @@ export default function CheckpointsScreen() {
     const token = typeof params.scan === 'string' ? params.scan : '';
     if (!focused || !token || incomingScan.current === token) return;
     incomingScan.current = token;
-    void toggleScanner();
+    if(token.startsWith('close-')){setScannerOpen(false);return;}
+    if(!scannerOpen)void toggleScanner();
   }, [focused, params.scan]);
 
   const active = activeCode ? checkpointByCode(activeCode) : null;

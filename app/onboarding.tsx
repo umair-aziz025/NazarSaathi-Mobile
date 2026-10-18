@@ -29,11 +29,11 @@ export default function OnboardingScreen(){
     if(!micAllowed)micAllowed=await requestNativeMicrophone();
     setMicGranted(micAllowed);
   }catch{}
-  update({onboarded:true,permissionsOnboarded:true});
+  update({onboarded:true,permissionsOnboarded:true,voiceControlEnabled:micAllowed,spokenFeedbackEnabled:true});
   logUsage('onboarding_complete',lang);
   speak(lang==='ur'
-    ? 'نظر ساتھی تیار ہے۔ وائس ٹیب کھول کر مائیک دبائیں اور ایک حکم بولیں۔'
-    : 'NazarSaathi is ready. Open Voice, tap the microphone and speak one command. You can manage permissions in Settings.');
+    ? 'نظر ساتھی تیار ہے۔ مائیک کی اجازت کے بعد آواز کے احکام چالو ہیں۔ کہیں کیمرہ کھولو یا مدد۔'
+    : 'NazarSaathi is ready. If microphone permission is allowed, voice control is enabled while the app is open. Say open camera, describe surroundings, or help. You can turn listening off by saying stop listening.');
   router.replace('/(tabs)');
   setRequesting(false);
  };
@@ -95,7 +95,7 @@ export default function OnboardingScreen(){
        <Text style={{color:palette.textSecondary,fontSize:12,lineHeight:19,marginTop:4}}>
          {lang==='ur'
            ? 'جاری رکھیں دبانے پر اینڈرائیڈ آپ سے اجازت پوچھے گا۔ بعد میں سیٹنگز میں بدل سکتے ہیں۔'
-           : 'Continue will ask Android for camera and microphone access. Either permission can be denied and managed later in Settings.'}
+           : 'Continue asks Android for camera and microphone access. If you allow the mic, hands-free listening starts while the app is open and pauses while NazarSaathi speaks. Say 'stop listening' to turn it off.'}
        </Text>
      </View>
    </View>

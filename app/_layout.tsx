@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import { SettingsProvider, useAppSettings } from '@/hooks/useAppSettings';
+import { VoiceAssistantProvider } from '@/hooks/useVoiceAssistant';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import {
   PlusJakartaSans_400Regular,
@@ -22,12 +23,12 @@ function ReadyNavigation() {
   }, [loaded]);
   if (!loaded) return null;
 
-  return <>
+  return <VoiceAssistantProvider>
     <Stack screenOptions={{headerShown:false}}>
       <Stack.Screen name="+not-found" />
     </Stack>
     <StatusBar style="auto" />
-  </>;
+  </VoiceAssistantProvider>;
 }
 
 export default function RootLayout() {

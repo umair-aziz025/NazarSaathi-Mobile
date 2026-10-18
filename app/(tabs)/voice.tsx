@@ -24,7 +24,7 @@ import {
   Send, Headphones, AudioLines, ArrowRight, ShieldAlert, Keyboard,
 } from 'lucide-react-native';
 import { useAppSettings, useLang } from '@/hooks/useAppSettings';
-import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
+import { useVoiceAssistant } from '@/hooks/useVoiceAssistant';
 import { Card } from '@/components/Card';
 import { Button } from '@/components/Button';
 import { SPACING, TYPO, RADIUS, isDark } from '@/lib/theme';
@@ -51,10 +51,9 @@ export default function VoiceScreen() {
   const router = useRouter();
   const focused = useIsFocused();
   const [typed, setTyped] = useState('');
-  const sr = useSpeechRecognition(lang, speaking);
-  const [history, setHistory] = useState<LogEntry[]>([]);
+  const sr = useVoiceAssistant();
+  const {history} = sr;
   const [showCommands, setShowCommands] = useState(false);
-  useEffect(() => { if (!focused) sr.stop(); }, [focused, sr.stop]);
   const pulse = useRef(new Animated.Value(0)).current;
   const settingsRef = useRef<AppSettings>(settings);
   settingsRef.current = settings;
@@ -88,193 +87,16 @@ export default function VoiceScreen() {
     Animated.timing(pulse, { toValue: 0, duration: 200, useNativeDriver: true }).start();
   }, [sr.listening, pulse]);
 
-  const dispatchCommand = useCallback(
-    (action: string, raw: string) => {
-      const s = settingsRef.current;
-      const confirm = (en: string, ur: string) =>
-        announceLocalized(en, ur);
-
-      switch (action) {
-        case 'flip_camera':
-          update({
-            cameraFacing: s.cameraFacing === 'back' ? 'front' : 'back',
-          });
-          confirm(
-            s.cameraFacing === 'back' ? t('cameraFlippedToFront', 'en') : t('cameraFlippedToBack', 'en'),
-            s.cameraFacing === 'back' ? t('cameraFlippedToFront', 'ur') : t('cameraFlippedToBack', 'ur')
-          );
-          break;
-        case 'front_camera':
-          update({ cameraFacing: 'front' });
-          confirm(t('cameraFlippedToFront', 'en'), t('cameraFlippedToFront', 'ur'));
-          break;
-        case 'back_camera':
-          update({ cameraFacing: 'back' });
-          confirm(t('cameraFlippedToBack', 'en'), t('cameraFlippedToBack', 'ur'));
-          break;
-        case 'speak_urdu':
-          update({ language: 'ur' });
-          confirm(t('spokenLanguageSwitched', 'en'), t('spokenLanguageSwitched', 'ur'));
-          break;
-        case 'speak_english':
-          update({ language: 'en' });
-          confirm(t('spokenLanguageSwitched', 'en'), t('spokenLanguageSwitched', 'ur'));
-          break;
-        case 'light_theme':
-          update({ theme: 'light' });
-          confirm(t('themeSwitchedLight', 'en'), t('themeSwitchedLight', 'ur'));
-          break;
-        case 'dark_theme':
-          update({ theme: 'dark' });
-          confirm(t('themeSwitchedDark', 'en'), t('themeSwitchedDark', 'ur'));
-          break;
-        case 'fast_model':
-          update({ modelSpeed: 'fast' });
-          confirm(t('modelSwitchedFast', 'en'), t('modelSwitchedFast', 'ur'));
-          break;
-        case 'detailed_model':
-          update({ modelSpeed: 'detailed' });
-          confirm(t('modelSwitchedDetailed', 'en'), t('modelSwitchedDetailed', 'ur'));
-          break;
-        case 'zoom_in':
-          update({ zoom: Math.min(3, s.zoom + 0.5) });
-          confirm(t('zoomIncreased', 'en'), t('zoomIncreased', 'ur'));
-          break;
-        case 'zoom_out':
-          update({ zoom: Math.max(1, s.zoom - 0.5) });
-          confirm(t('zoomDecreased', 'en'), t('zoomDecreased', 'ur'));
-          break;
-        case 'focus_assist_on':
-          update({ density: 'focus' });
-          confirm(t('focusAssistOn', 'en'), t('focusAssistOn', 'ur'));
-          break;
-        case 'more_detections':
-          update({ density: 'more' });
-          confirm(t('moreDetectionsOn', 'en'), t('moreDetectionsOn', 'ur'));
-          break;
-        case 'pause_descriptions':
-          update({ narrationEnabled: false });
-          confirm(t('narrationPaused', 'en'), t('narrationPaused', 'ur'));
-          break;
-        case 'describe_continuously':
-          update({ narrationEnabled: true });
-          confirm(t('narrationResumed', 'en'), t('narrationResumed', 'ur'));
-          break;
-        case 'auto_scan_on':
-          update({autoScanEnabled:true});
-          confirm('Automatic analysis enabled, camera snapshots may interrupt the preview.','خودکار شناخت چل رہی ہے۔');
-          break;
-        case 'auto_scan_off':
-          update({autoScanEnabled:false});
-          confirm('Smooth camera preview enabled. Tap Analyze now to recognize a scene.','خودکار شناخت بند ہے۔');
-          break;
-        case 'open_places':
-          router.push('/(tabs)/checkpoints');
-          confirm('Opening places. Demo checkpoints are not real mapped routes.','نمائشی چیک پوائنٹس کھل رہے ہیں۔');
-          break;
-        case 'scan_barcode':
-          router.push('/(tabs)/checkpoints?scan=1');
-          confirm('Open QR scanner. Point the camera at a code.','کیو آر اسکینر کھل رہا ہے۔');
-          break;
-        case 'open_settings':
-          router.push('/(tabs)/settings');
-          confirm('Opening settings.','ترتیبات کھل رہی ہیں۔');
-          break;
-        case 'reading_mode':
-        case 'start_reading':
-          update({visionMode:'reading'});
-          router.push('/vision?command=reading');
-          confirm('Reading mode selected.','پڑھنے کا موڈ شروع ہوا۔');
-          break;
-        case 'look_mode':
-          update({visionMode:'look'});
-          router.push('/vision?command=vision');
-          confirm('Vision mode selected.','ویژن موڈ شروع ہوا۔');
-          break;
-        case 'capture':
-          router.push('/vision?command=analyze');
-          confirm('Opening camera analysis.','کیمرے کی شناخت کھل رہی ہے۔');
-          break;
-        case 'take_picture_read':
-        case 'read_this':
-          update({visionMode:'reading'});
-          router.push('/vision?command=read');
-          confirm('Opening reading mode. Point the camera at printed English text.','متن پڑھنے کا موڈ کھل رہا ہے۔');
-          break;
-        case 'available_functions':
-          speak(
-            lang === 'ur'
-              ? 'آپ کہہ سکتے ہیں: کیمرہ پلٹیں، زوم بڑھاؤ، بیان بند کرو، اردو بولو، سفید تھیم، تصویر کھینچو۔'
-              : 'You can say: flip camera, zoom in, pause descriptions, speak Urdu, light theme, take a picture.'
-          );
-          break;
-        case 'current_settings':
-          speak(
-            lang === 'ur'
-              ? `زبان اردو، تھیم ${isDark(s.theme, systemDark) ? 'گہرا' : 'سفید'}، بیان ${s.narrationEnabled ? 'چالو' : 'بند'}۔`
-              : `Language ${s.language}, theme ${isDark(s.theme, systemDark) ? 'dark' : 'light'}, narration ${s.narrationEnabled ? 'on' : 'off'}.`
-          );
-          break;
-        case 'help':
-          speak(
-            lang === 'ur'
-              ? 'مدد: کیمرہ چلائیں، آواز سے حکم دیں، یا چیک پوائنٹس دیکھیں۔'
-              : 'Help: start the camera, give a voice command, or view checkpoints.'
-          );
-          break;
-        case 'what_is_in_front':
-        case 'enable_vision':
-        case 'start_camera':
-          router.push('/vision?command=analyze');
-          confirm('Opening live vision. Possible object categories will be narrated.','ویژن کھل رہا ہے۔ پہچانی گئی چیزوں کا بیان ہو گا۔');
-          break;
-        case 'stop_camera':
-          router.push('/vision?command=stop');
-          break;
-        case 'unrecognized':
-          confirm(t('unrecognized', 'en'), t('unrecognized', 'ur'));
-          break;
-        default:
-          break;
-      }
-      // Avoid repeated haptic patterns when voice commands and TTS overlap.
-    },
-    [update, announceLocalized, speak, lang, router]
-  );
-
-  // Process each ASR result once, even when settings or TTS trigger rerenders.
-  const processedResultId = useRef(0);
-  const recentCommand = useRef({action:'', time:0});
-  useEffect(() => {
-    if (!focused || !sr.transcript || sr.resultId === processedResultId.current) return;
-    processedResultId.current = sr.resultId;
-    const result = parseVoiceCommand(sr.transcript, lang);
-    const now = Date.now();
-    if (recentCommand.current.action === result.action && now - recentCommand.current.time < 4500) return;
-    recentCommand.current = {action: result.action, time:now};
-    setHistory(h => [{text:sr.transcript,action:result.action,matched:result.matched,time:now}, ...h].slice(0,8));
-    logUsage('voice_command',lang,result.action);
-    dispatchCommand(result.action,result.rawText);
-  }, [sr.resultId, sr.transcript, focused, lang, dispatchCommand]);
-
   const onMicTap = useCallback(() => {
-    if (speaking) {
-      stopSpeaking();
-      setTimeout(()=>{void sr.start();},250);
-    } else {
-      void sr.start();
-    }
-    sr.clearTranscript();
-  }, [speaking, sr.start, sr.clearTranscript, stopSpeaking]);
+    if (speaking) stopSpeaking();
+    void sr.start();
+  }, [speaking, stopSpeaking, sr.start]);
 
   const unsupportedOnNative = !sr.supported;
   const submitText = (value: string) => {
-    const phrase=value.trim();if(!phrase)return;
-    haptic('light');
-    const parsed=parseVoiceCommand(phrase,lang);
-    setHistory(h=>[{text:phrase,action:parsed.action,matched:parsed.matched,time:Date.now()},...h].slice(0,8));
-    logUsage('typed_command',lang,parsed.action);
-    dispatchCommand(parsed.action,parsed.rawText);
+    const phrase = value.trim();
+    if (!phrase) return;
+    sr.submitText(phrase);
     setTyped('');
   };
 
@@ -291,25 +113,25 @@ export default function VoiceScreen() {
 
       <LinearGradient colors={['#163F44','#14243A','#0B1829']} style={styles.voiceHero}>
        <View style={styles.liveRow}><View style={[styles.dot,{backgroundColor:sr.listening?'#95F9CF':'#90A5B1'}]}/>
-        <Text style={styles.liveLabel}>{sr.listening?'LISTENING':'VOICE INTERFACE'}</Text></View>
+        <Text style={styles.liveLabel}>{sr.listening?'LISTENING':sr.running?'HANDS-FREE VOICE ON':'VOICE CONTROL OFF'}</Text></View>
        <View style={styles.micStage}>
         <Animated.View style={[styles.micOuter,{
           transform:[{scale:pulse.interpolate({inputRange:[0,1],outputRange:[1,1.09]})}],
           borderColor:sr.listening?'#B5FFE4':'rgba(158,245,213,.24)'}]}>
           <Pressable accessibilityRole="button"
-            accessibilityLabel={unsupportedOnNative?'Native microphone recognition is not yet connected':sr.listening?'Stop microphone':'Start microphone recognition'}
+            accessibilityLabel={unsupportedOnNative?'Native microphone recognition is not yet connected':sr.running?'Disable hands-free listening':'Enable hands-free voice controls'}
             disabled={unsupportedOnNative}
-            onPress={sr.listening?sr.stop:onMicTap}
+            onPress={sr.running?sr.stop:onMicTap}
             style={({pressed})=>[styles.micInner,{backgroundColor:sr.listening?'#8CF3D0':'#C8FFE8',opacity:unsupportedOnNative?.48:pressed?.85:1}]}>
-             {sr.listening?<Mic color="#0B463C" size={42} strokeWidth={2}/>:<MicOff color="#0B463C" size={39} strokeWidth={1.9}/>}
+             {sr.running?<Mic color="#0B463C" size={42} strokeWidth={2}/>:<MicOff color="#0B463C" size={39} strokeWidth={1.9}/>}
           </Pressable>
         </Animated.View>
-        <Text style={styles.micTitle}>{unsupportedOnNative?(lang==='ur'?'وائس ان پٹ ابھی دستیاب نہیں':'Speech unavailable on this build'):(sr.listening?(lang==='ur'?'سن رہا ہوں':'Listening now'):(lang==='ur'?'بولنے کے لیے ٹیپ کریں':'Tap to speak'))}</Text>
+        <Text style={styles.micTitle}>{unsupportedOnNative?(lang==='ur'?'وائس ان پٹ ابھی دستیاب نہیں':'Speech unavailable on this build'):(sr.running?(sr.listening?(lang==='ur'?'سن رہا ہوں':'Listening now'):(lang==='ur'?'جواب دینے کے بعد دوبارہ سنوں گا':'Voice mode on · waiting for speech')):(lang==='ur'?'وائس کنٹرول چالو کریں':'Enable hands-free voice control'))}</Text>
         <Text style={styles.micCaption}>{unsupportedOnNative?
           (lang==='ur'?'آپ ابھی ٹائپ کر کے کمانڈ دے سکتے ہیں۔':'Voice-to-text needs a native speech recognition module. Try typed commands below.'):
-          (lang==='ur'?'ایک حکم بولیں، پھر دوبارہ مائیک دبائیں۔':'One spoken command per tap. Tap again for the next command.')}</Text>
+          (lang==='ur'?'ایک بار آواز چالو کریں، پھر احکام بولیں۔':'Enable once, then speak naturally. Listening pauses while NazarSaathi speaks.')}</Text>
        </View>
-       <View style={styles.voiceFooter}><AudioLines color="#9EF4D3" size={18}/><Text style={styles.voiceFooterText}>URDU + ENGLISH OUTPUT</Text><View style={styles.waveBars}><View style={[styles.waveBar,{height:7}]}/><View style={[styles.waveBar,{height:18}]}/><View style={[styles.waveBar,{height:12}]}/><View style={[styles.waveBar,{height:23}]}/><View style={[styles.waveBar,{height:9}]}/></View></View>
+       <View style={styles.voiceFooter}><AudioLines color="#9EF4D3" size={18}/><Text style={styles.voiceFooterText}>URDU / ENGLISH · HANDS-FREE</Text><View style={styles.waveBars}><View style={[styles.waveBar,{height:7}]}/><View style={[styles.waveBar,{height:18}]}/><View style={[styles.waveBar,{height:12}]}/><View style={[styles.waveBar,{height:23}]}/><View style={[styles.waveBar,{height:9}]}/></View></View>
       </LinearGradient>
 
       {unsupportedOnNative?<View style={[styles.notice,{borderColor:palette.border,backgroundColor:palette.primarySoft}]}>
@@ -337,9 +159,9 @@ export default function VoiceScreen() {
        <Headphones color={palette.primary} size={19}/></View>
       <View style={styles.suggestions}>
        {[
-        {en:'Speak Urdu',ur:'اردو بولو'},
-        {en:'Flip camera',ur:'کیمرہ پلٹیں'},
-        {en:'Pause descriptions',ur:'بیان بند کرو'},
+        {en:'Open camera',ur:'کیمرہ کھولو'},
+        {en:'Scan QR',ur:'کیو آر اسکین کرو'},
+        {en:'What is in front?',ur:'سامنے کیا ہے؟'},
         {en:'Current settings',ur:'موجودہ ترتیبات'}
        ].map((item)=><Pressable key={item.en} accessibilityRole="button"
           accessibilityLabel={lang==='ur'?item.ur:item.en} onPress={()=>submitText(lang==='ur'?item.ur:item.en)}

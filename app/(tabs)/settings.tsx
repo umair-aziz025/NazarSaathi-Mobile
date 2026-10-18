@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCameraPermissions } from 'expo-camera';
 import { Check, Camera, Mic, ShieldCheck, SlidersHorizontal, RefreshCw } from 'lucide-react-native';
 import { useAppSettings, useLang } from '@/hooks/useAppSettings';
+import { useVoiceAssistant } from '@/hooks/useVoiceAssistant';
 import type { AppSettings } from '@/lib/types';
 import { logUsage } from '@/lib/supabase';
 
@@ -12,6 +13,7 @@ type KeyOption = { value: string; label: string; symbol?: string };
 export default function SettingsScreen() {
   const { settings, update, reset, announceLocalized, palette, speaking, stopSpeaking } = useAppSettings();
   const lang = useLang();
+  const assistant = useVoiceAssistant();
   const { width } = useWindowDimensions();
   const compact = width < 365;
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
@@ -101,6 +103,12 @@ export default function SettingsScreen() {
         {value:'reading',label:lang==='ur'?'پڑھیں':'Read text'}
       ],v=>choose('visionMode',v as AppSettings['visionMode']))}
 
+      {toggle(lang==='ur'?'آواز سے کنٹرول':'Hands-free voice control',
+        lang==='ur'?'اجازت کے بعد ایپ کھلی ہونے پر احکام سنیں۔ کہیں سننا بند کرو۔':'Listen for commands while the app is open; pauses during spoken replies. Say stop listening to disable.',
+        assistant.running,()=>{if(assistant.running)assistant.stop();else void assistant.start();})}
+      {toggle(lang==='ur'?'آواز سے جواب':'Spoken responses',
+        lang==='ur'?'فیچر کا نتیجہ آواز سے سنیں':'Audible confirmations and results',
+        settings.spokenFeedbackEnabled,()=>choose('spokenFeedbackEnabled',!settings.spokenFeedbackEnabled))}
       {toggle(lang==='ur'?'آواز میں تفصیل':'Spoken descriptions',
         lang==='ur'?'شناخت کے بعد بولیں':'Announce recognized categories',
         settings.narrationEnabled,()=>choose('narrationEnabled',!settings.narrationEnabled))}

@@ -22,6 +22,8 @@ export type AppSettings = {
   cameraFacing: CameraFacing;
   onboarded: boolean;
   permissionsOnboarded: boolean;
+  voiceControlEnabled: boolean;
+  spokenFeedbackEnabled: boolean;
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -36,6 +38,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   cameraFacing: 'back',
   onboarded: false,
   permissionsOnboarded: false,
+  voiceControlEnabled: false,
+  spokenFeedbackEnabled: true,
 };
 
 export type DetectedObject = {

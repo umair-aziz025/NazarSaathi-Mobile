@@ -47,6 +47,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const announceLocalized = useCallback(
     (en: string, ur: string) => {
       const s = settingsRef.current;
+      if (!s.spokenFeedbackEnabled) return;
       speak(s.language === 'ur' ? ur : en);
     },
     [speak]
