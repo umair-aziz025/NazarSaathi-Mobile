@@ -11,7 +11,7 @@ An accessibility-first bilingual research prototype for Android built with Expo 
 | Accessible mobile UI and bilingual labels | Implemented |
 | Camera preview, switching and zoom | Implemented with Expo Camera |
 | On-device ML Kit object detection | **Android native module implemented**; hardware validation pending |
-| Continuous scene updates | Repeated **camera snapshots ~1 every 2 seconds**, not video-frame-rate detection |
+| Continuous scene updates | **Manual analysis by default** to protect camera preview; optional automatic snapshots ~8 seconds apart, not video-frame-rate detection |
 | Bounding boxes | Crop/mirror mapping from the captured image to camera preview; physical alignment unverified |
 | Automatic descriptions | Only classified object categories, with changes and occasional recaps |
 | English printed-text OCR | Android ML Kit Latin-script text recognizer implemented |
@@ -22,6 +22,19 @@ An accessibility-first bilingual research prototype for Android built with Expo 
 | Checkpoints | Fictional examples only, **not** verified navigation |
 
 The original synthetic detection demo was removed. The Android native module uses actual captured camera images and does **not** invent class labels. Google ML Kit's bundled generic classifier recognizes broad classes like food, plants, and household items. It is **not YOLO/COCO** and is not a pedestrian hazard detector.
+
+## October 2026 mobile stabilization
+
+- **App identity:** EAS pre-install generates a redesigned dark-jade icon, transparent splash mark, Android adaptive icon, and favicon with the built-in Node script. The native splash has a matching dark background and only hides after fonts/settings load.
+- **Vision preview:** Full-screen camera in a native React Native Modal instead of a camera surface clipped inside a ScrollView. Shutter animation disabled, on-mount errors displayed. No automatic photo every 2 seconds; automatic analysis is **opt-in** at approximately 8-second intervals and can still interrupt preview.
+- **Places scanner:** Full-screen QR/Code 128/EAN-13 camera with accessible Close button, permission checks and safe/plain-text scan results. Fictional checkpoints are not navigable real-world positions.
+- **Voice:** **One microphone tap = one listening session**. No looping ASR restart. Repeated command/result IDs are suppressed, TTS cancels previous speech, and the listening animation is stopped when recognition ends. Speech output must not be allowed to auto-trigger microphone input.
+- **Permissions:** Updated first-run onboarding requests CAMERA and RECORD_AUDIO after an explicit Continue action. Existing installs are sent through this one-time permission introduction; users can decline and manage access through system settings.
+- **Settings:** Compact, accessible options, consistent contrast, and explicit spoken descriptions and automatic-analysis controls.
+- **Voice routing:** Includes opening Places, scanning QR, opening Settings, enabling/disabling automatic analysis, camera controls, narration and language selection. Speech recognition only works when microphone permission is granted and the system ASR service supports the language.
+- **Pending device validation:** New full-screen camera, Android permission prompts, Native SpeechRecognizer on specific Android skins, barcode camera, printed text OCR, bounding-box rotation/alignment, and physical performance still require a newly built preview APK and testing on the target device.
+
+Native Android splash and launcher resources cannot be refreshed by JavaScript OTA updates; rebuild and reinstall the APK.
 
 ## Android setup
 
@@ -65,7 +78,7 @@ When a scan matches a configured checkpoint code (plain `gate` or `nazarsaathi:c
 
 ## Voice use
 
-In the **Vision** screen, grant camera permission, start the camera, then tap the microphone and grant audio access. Commands include:
+On the first run, the updated onboarding screen requests camera and microphone consent. In **Vision**, tapping **Start camera** opens a full-screen live preview. Tap **Analyze now** to sample the scene or enable slower automatic snapshots in Settings. The microphone icon allows one voice command per tap. Commands include:
 
 - “Start camera”, “Stop camera”, “What is in front of me?”
 - “Capture and analyze”, “Read this”, “Reading mode”, “Look mode”
