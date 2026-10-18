@@ -8,11 +8,6 @@
     "scheme": "nazarsaathi",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#F5F8F7",
-    "splash": {
-      "image": "./assets/images/splash-logo.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#F5F8F7"
-    },
     "ios": {
       "supportsTablet": true
     },

@@ -30,7 +30,7 @@ The original synthetic detection demo was removed. The Android native module use
 ```bash
 git clone https://github.com/umair-aziz025/NazarSaathi-Mobile.git
 cd NazarSaathi-Mobile
-npm ci
+npm install
 npm run typecheck
 npx expo prebuild --platform android
 npx expo run:android --device

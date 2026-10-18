@@ -30,8 +30,8 @@ RUN sdkmanager --sdk_root="$ANDROID_HOME" \
       'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
 
 WORKDIR /workspace
-COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+COPY package.json ./
+RUN npm install --no-audit --no-fund
 
 COPY . .
 

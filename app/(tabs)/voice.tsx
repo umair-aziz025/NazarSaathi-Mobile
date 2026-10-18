@@ -361,6 +361,7 @@ export default function VoiceScreen() {
     </ScrollView>
    </SafeAreaView>
   );
+}
 
 const styles=StyleSheet.create({
  page:{paddingHorizontal:18,paddingTop:12,paddingBottom:18,maxWidth:690,width:'100%',alignSelf:'center'},
