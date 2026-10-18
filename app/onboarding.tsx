@@ -75,7 +75,7 @@ export default function OnboardingScreen(){
  </ScrollView></SafeAreaView>;
 }
 const styles=StyleSheet.create({
- page:{paddingHorizontal:19,paddingTop:10,paddingBottom:34},
+ page:{paddingHorizontal:19,paddingTop:10,paddingBottom:34,maxWidth:660,width:'100%',alignSelf:'center'},
  top:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:20},
  logo:{height:44,width:44,borderRadius:15,backgroundColor:'#DEF5ED',alignItems:'center',justifyContent:'center'},
  steps:{flexDirection:'row',gap:5,alignItems:'center'},stepActive:{height:6,width:26,borderRadius:6,backgroundColor:'#1C9B7E'},stepRest:{height:6,width:7,borderRadius:6,backgroundColor:'#C3D6D2'},

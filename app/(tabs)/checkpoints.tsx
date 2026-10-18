@@ -324,7 +324,7 @@ export default function CheckpointsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scroll: { paddingHorizontal: 18, paddingTop: 15, paddingBottom: 135 },
+  scroll: { paddingHorizontal: 18, paddingTop: 15, paddingBottom: 135, maxWidth: 740, width: '100%', alignSelf: 'center' },
   headerRow: { flexDirection: 'row', alignItems: 'center' },
   scanHint: {
     flexDirection: 'row',

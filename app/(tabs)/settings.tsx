@@ -389,7 +389,7 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scroll: { paddingHorizontal: 18, paddingTop: 15, paddingBottom: 135 },
+  scroll: { paddingHorizontal: 18, paddingTop: 15, paddingBottom: 135, maxWidth: 740, width: '100%', alignSelf: 'center' },
   headerRow: { flexDirection: 'row', alignItems: 'center', marginTop: 7, marginBottom: 14, gap: 12 },
   segRow: { flexDirection: 'row', gap: SPACING.sm },
   toggleRow: {

@@ -117,7 +117,7 @@ export default function HomeScreen() {
  </SafeAreaView>;
 }
 const styles=StyleSheet.create({
- page:{paddingHorizontal:19,paddingTop:13,paddingBottom:28},
+ page:{paddingHorizontal:19,paddingTop:13,paddingBottom:28,maxWidth:760,width:'100%',alignSelf:'center'},
  brandRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:21},
  brand:{flexDirection:'row',alignItems:'center',gap:10},
  brandIcon:{width:43,height:43,borderRadius:15,alignItems:'center',justifyContent:'center'},

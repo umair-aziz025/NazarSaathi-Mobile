@@ -353,7 +353,7 @@ export default function VoiceScreen() {
   );
 
 const styles=StyleSheet.create({
- page:{paddingHorizontal:18,paddingTop:12,paddingBottom:18},
+ page:{paddingHorizontal:18,paddingTop:12,paddingBottom:18,maxWidth:690,width:'100%',alignSelf:'center'},
  titleRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:19},
  kicker:{fontFamily:'Jakarta-Bold',fontSize:10,letterSpacing:1.5},
  title:{fontFamily:'Jakarta-ExtraBold',fontSize:29,lineHeight:38,letterSpacing:-1,marginTop:6},

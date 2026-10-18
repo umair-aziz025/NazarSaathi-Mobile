@@ -147,7 +147,7 @@ return <Pressable accessibilityRole="button" accessibilityLabel={label} accessib
 </Pressable>;
 }
 const styles=StyleSheet.create({
- page:{paddingHorizontal:18,paddingTop:12,paddingBottom:20},
+ page:{paddingHorizontal:18,paddingTop:12,paddingBottom:20,maxWidth:720,width:'100%',alignSelf:'center'},
  titleRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:19,gap:9},
  kicker:{fontFamily:'Jakarta-Bold',fontSize:10,letterSpacing:1.5},
  title:{fontFamily:'Jakarta-ExtraBold',fontSize:29,lineHeight:38,letterSpacing:-1,marginTop:6},
