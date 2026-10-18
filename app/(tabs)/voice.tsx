@@ -159,6 +159,26 @@ export default function VoiceScreen() {
           update({ narrationEnabled: true });
           confirm(t('narrationResumed', 'en'), t('narrationResumed', 'ur'));
           break;
+        case 'auto_scan_on':
+          update({autoScanEnabled:true});
+          confirm('Automatic analysis enabled, camera snapshots may interrupt the preview.','خودکار شناخت چل رہی ہے۔');
+          break;
+        case 'auto_scan_off':
+          update({autoScanEnabled:false});
+          confirm('Smooth camera preview enabled. Tap Analyze now to recognize a scene.','خودکار شناخت بند ہے۔');
+          break;
+        case 'open_places':
+          router.push('/(tabs)/checkpoints');
+          confirm('Opening places. Demo checkpoints are not real mapped routes.','نمائشی چیک پوائنٹس کھل رہے ہیں۔');
+          break;
+        case 'scan_barcode':
+          router.push('/(tabs)/checkpoints?scan=1');
+          confirm('Open QR scanner. Point the camera at a code.','کیو آر اسکینر کھل رہا ہے۔');
+          break;
+        case 'open_settings':
+          router.push('/(tabs)/settings');
+          confirm('Opening settings.','ترتیبات کھل رہی ہیں۔');
+          break;
         case 'reading_mode':
         case 'start_reading':
           update({visionMode:'reading'});
@@ -216,7 +236,7 @@ export default function VoiceScreen() {
         default:
           break;
       }
-      hapticNotify(action !== 'unrecognized' && action !== 'noop');
+      // Avoid repeated haptic patterns when voice commands and TTS overlap.
     },
     [update, announceLocalized, speak, lang, router]
   );

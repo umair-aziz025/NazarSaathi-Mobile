@@ -9,7 +9,9 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test:unit": "node --experimental-strip-types --test tests/*.test.mjs",
-    "check:build": "npm run typecheck && npm run test:unit"
+    "check:build": "npm run typecheck && npm run test:unit",
+    "eas-build-pre-install": "node scripts/generate-brand-assets.js",
+    "generate:assets": "node scripts/generate-brand-assets.js"
   },
   "dependencies": {
     "@expo-google-fonts/noto-nastaliq-urdu": "^0.4.2",

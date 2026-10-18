@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
+import { useIsFocused, useLocalSearchParams } from 'expo-router';
 import { parseCheckpointScan } from '@/lib/checkpointScan';
 import {
   StyleSheet,
@@ -42,6 +43,8 @@ export default function CheckpointsScreen() {
   const { settings, speak, speaking, announceLocalized, palette } =
     useAppSettings();
   const lang = useLang();
+  const focused = useIsFocused();
+  const params = useLocalSearchParams<{scan?: string}>();
   const [checkpoints, setCheckpoints] = useState<Checkpoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeCode, setActiveCode] = useState<string | null>(null);
@@ -49,6 +52,7 @@ export default function CheckpointsScreen() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scanNotice, setScanNotice] = useState<string | null>(null);
   const lastScanAt = useRef(0);
+  const incomingScan = useRef('');
 
   useEffect(() => {
     logUsage('checkpoints_view', lang);
@@ -143,6 +147,16 @@ export default function CheckpointsScreen() {
       logUsage('checkpoint_qr_unmatched', lang);
     }
   };
+
+  useEffect(() => {
+    if (!focused) setScannerOpen(false);
+  }, [focused]);
+  useEffect(() => {
+    const token = typeof params.scan === 'string' ? params.scan : '';
+    if (!focused || !token || incomingScan.current === token) return;
+    incomingScan.current = token;
+    void toggleScanner();
+  }, [focused, params.scan]);
 
   const active = activeCode ? checkpointByCode(activeCode) : null;
 

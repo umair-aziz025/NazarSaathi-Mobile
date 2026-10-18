@@ -20,6 +20,7 @@ export default function VisionScreen(){
  const lang=useLang(),focused=useIsFocused(),params=useLocalSearchParams<{command?:string}>();
  const [permission,requestPermission]=useCameraPermissions();
  const [active,setActive]=useState(false),[ready,setReady]=useState(false);
+ const [cameraError,setCameraError]=useState('');
  const [dimensions,setDimensions]=useState({width:0,height:0});
  const [mode,setMode]=useState<'look'|'reading'>(settings.visionMode);
  const camera=useRef<CameraView|null>(null);
@@ -28,7 +29,7 @@ export default function VisionScreen(){
  const running=active&&focused&&!!permission?.granted;
  const vision=useLiveVision({
   camera,active:running,ready,facing:settings.cameraFacing,language:lang,
-  reading:mode==='reading',narration:settings.narrationEnabled,speaking,announce:announceLocalized,
+  reading:mode==='reading',narration:settings.narrationEnabled,speaking,autoScan:settings.autoScanEnabled,announce:announceLocalized,
  });
  const start=useCallback(async()=>{
   try{
@@ -37,7 +38,7 @@ export default function VisionScreen(){
     announceLocalized('Camera permission was denied. Enable it in system settings to use vision.','کیمرے کی اجازت نہیں ملی۔');
     return;
    }
-   setReady(false);setActive(true);
+   setCameraError('');setReady(false);setActive(true);
    announceLocalized('Camera started. Objects are checked periodically. Results are only approximate and do not show whether a route is safe.',
     'کیمرہ شروع ہے۔ چیزوں کا وقفے وقفے سے جائزہ لیا جا رہا ہے۔ یہ محفوظ راستے کی ضمانت نہیں۔');
   }catch(e){announceLocalized('Unable to start the camera.','کیمرہ شروع نہیں ہو سکا۔');}
@@ -88,12 +89,12 @@ export default function VisionScreen(){
    default:announceLocalized('I did not understand that command. Say help for options.','میں یہ حکم نہیں سمجھا۔ مدد کہیں۔');
   }
  },[lang,start,stop,flip,zoom,update,analyze,announceLocalized]);
- const lastVoice=useRef('');
+ const processedResult = useRef(0);
  useEffect(()=>{
-  const heard=voice.transcript;
-  if(!heard||heard===lastVoice.current)return;
-  lastVoice.current=heard;handleCommand(heard);
- },[voice.transcript,handleCommand]);
+  if(!focused||!voice.transcript||voice.resultId===processedResult.current)return;
+  processedResult.current=voice.resultId;
+  handleCommand(voice.transcript);
+ },[voice.resultId,voice.transcript,focused,handleCommand]);
  const incoming=useRef('');
  useEffect(()=>{
   const c=typeof params.command==='string'?params.command:'';
@@ -143,11 +144,21 @@ export default function VisionScreen(){
      <Text style={{color:mode===m?'#FFFFFF':palette.text,fontFamily:'Jakarta-Bold',fontSize:13}}>{m==='look'?'Detect':'Read text'}</Text>
     </Pressable>)}
    </View>
-   <View style={[styles.stage,{height:Math.min(screenWidth<410?470:540,Math.max(300,screenHeight*.55))}]}
-    onLayout={e=>{const {width,height}=e.nativeEvent.layout;setDimensions({width,height});}}>
-    {running?<CameraView ref={camera} style={StyleSheet.absoluteFillObject}
+   <View style={styles.actions}>
+    {active?<Button palette={palette} onPress={stop} variant="ghost" style={{flex:1}} icon={<CameraOff color={palette.text} size={17}/>}>Stop camera</Button>
+      :<Button palette={palette} onPress={()=>{void start();}} style={{flex:1}} icon={<Camera color="#FFFFFF" size={17}/>}>Start camera</Button>}
+    <Button palette={palette} disabled={!running||!ready||!vision.available} style={{flex:1}}
+      onPress={()=>{void analyze(mode==='reading');}} icon={<ScanEye color="#FFFFFF" size={17}/>}>
+      {mode==='reading'?'Read this':'Analyze now'}
+    </Button>
+   </View>
+   <View style={[styles.stage,{height:Math.max(265,Math.min(425,screenHeight*.47))}]}
+    onLayout={e=>{const {width,height}=e.nativeEvent.layout;setDimensions(v=>v.width===width&&v.height===height?v:{width,height});}}>
+    {running?<CameraView ref={camera} style={{flex:1,width:'100%',height:'100%'}}
       facing={settings.cameraFacing} zoom={Math.min(1,Math.max(0,(settings.zoom-1)/2))}
-      onCameraReady={()=>setReady(true)} />:
+      animateShutter={false}
+      onCameraReady={()=>{setReady(true);setCameraError('');}}
+      onMountError={e=>{setReady(false);setCameraError(e.message);}} />:
       <LinearGradient colors={['#173B42','#101D2F','#0C1524']} style={styles.empty}>
         <ScanEye color="#A2F3D0" size={75} strokeWidth={1.2}/>
         <Text style={styles.emptyTitle}>Your eyes, reimagined.</Text>
@@ -168,23 +179,27 @@ export default function VisionScreen(){
     <Tool label="Zoom −" onPress={()=>zoom(-.5)} palette={palette}><ZoomOut size={21} color={palette.primary}/></Tool>
     <Tool label="Zoom +" onPress={()=>zoom(.5)} palette={palette}><ZoomIn size={21} color={palette.primary}/></Tool>
    </View>
-   <View style={styles.actions}>
-    {active?<Button palette={palette} onPress={stop} variant="ghost" style={{flex:1}} icon={<CameraOff color={palette.text} size={17}/>}>Stop camera</Button>
-      :<Button palette={palette} onPress={()=>{void start();}} style={{flex:1}} icon={<Camera color="#FFFFFF" size={17}/>}>Start camera</Button>}
-    <Button palette={palette} disabled={!running||!ready||!vision.available} style={{flex:1}}
-      onPress={()=>{void analyze(mode==='reading');}} icon={<ScanEye color="#FFFFFF" size={17}/>}>
-      {mode==='reading'?'Read this':'Analyze now'}
-    </Button>
-   </View>
+   <Pressable accessibilityRole="switch" accessibilityState={{checked:settings.autoScanEnabled}}
+      onPress={()=>update({autoScanEnabled:!settings.autoScanEnabled})}
+      style={[styles.autoScan,{borderColor:palette.border,backgroundColor:palette.surface}]}>
+      <Text style={{flex:1,color:palette.text,fontSize:12,fontFamily:'Jakarta-Bold'}}>
+       {settings.autoScanEnabled?'Automatic sampling ON (may interrupt preview)':'Smooth preview mode · Analyze on demand'}
+      </Text>
+      <Text style={{color:palette.primary,fontSize:12,fontFamily:'Jakarta-Bold'}}>
+       {settings.autoScanEnabled?'Turn off':'Enable automatic'}
+      </Text>
+   </Pressable>
+   {cameraError?<Text style={{color:palette.error,marginTop:8,fontSize:13}}>Camera error: {cameraError}</Text>:null}
    <Card palette={palette} style={{marginTop:14,padding:16}}>
     <Text style={{color:palette.text,fontFamily:'Jakarta-Bold',fontSize:15}}>Recognition status</Text>
     <Text accessibilityRole="text" style={{color:palette.textSecondary,fontSize:13,lineHeight:21,marginTop:6}}>
      {vision.available?(
+       cameraError?'Camera could not start: '+cameraError:
        vision.error?'Detector error: '+vision.error:
        vision.status==='detected'?'Possible object categories: '+vision.frame?.objects.filter(o=>o.hasClass).map(o=>o.label).join(', '):
        vision.status==='no-result'?'No confidently classified category in this sample. Objects may still be present.':
        vision.status==='scanning'?'Analyzing camera snapshot…':
-       'On-device ML Kit initialized. Sampling about every two seconds.'
+       settings.autoScanEnabled?'On-device ML Kit ready. Automatic snapshots every ~8 seconds.':'Smooth camera preview; tap Analyze now to detect an object.'
      ):'Android development build required for ML Kit and microphone recognition. Not available inside Expo Go.'}
     </Text>
     {mode==='reading'?<Text style={{color:palette.text,fontSize:13,lineHeight:22,marginTop:8}}>
@@ -216,7 +231,7 @@ const styles=StyleSheet.create({
  mic:{width:49,height:49,justifyContent:'center',alignItems:'center',borderRadius:16,borderWidth:1},
  modes:{flexDirection:'row',gap:9,marginBottom:12},
  mode:{flex:1,flexDirection:'row',justifyContent:'center',alignItems:'center',gap:8,borderWidth:1,borderRadius:14,minHeight:49},
- stage:{position:'relative',width:'100%',borderRadius:25,overflow:'hidden',backgroundColor:'#081923',borderWidth:1,borderColor:'#28575D'},
+ stage:{position:'relative',width:'100%',borderRadius:22,backgroundColor:'#081923',borderWidth:1,borderColor:'#28575D'},
  empty:{flex:1,justifyContent:'center',alignItems:'center',padding:30},
  emptyTitle:{color:'#F2FFFA',fontSize:19,fontFamily:'Jakarta-Bold',marginTop:15},
  emptyBody:{color:'#B7D1D4',textAlign:'center',fontSize:12,lineHeight:20,marginTop:8},
@@ -228,6 +243,7 @@ const styles=StyleSheet.create({
  boxTitle:{alignSelf:'flex-start',backgroundColor:'#0C4A42',color:'#FFFFFF',fontSize:11,fontWeight:'700',paddingHorizontal:5,paddingVertical:3,maxWidth:'100%'},
  tools:{flexDirection:'row',gap:9,marginTop:12},
  tool:{flex:1,borderRadius:15,borderWidth:1,alignItems:'center',padding:12,minHeight:78},
- actions:{flexDirection:'row',gap:9,marginTop:12},
+ actions:{flexDirection:'row',gap:9,marginTop:12,marginBottom:12},
+ autoScan:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',borderRadius:13,borderWidth:1,padding:12,marginTop:14,gap:10},
  warning:{flexDirection:'row',gap:10,borderTopWidth:1,paddingTop:15,marginTop:16}
 });

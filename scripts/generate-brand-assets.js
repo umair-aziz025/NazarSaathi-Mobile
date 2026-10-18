@@ -49,127 +49,79 @@ function encodePNG(width, height, rgba) {
   ]);
 }
 
-// ---- Design parameters ----
-const CX = 512, CY = 512;
-const EYE_R = 420, EYE_D = 200; // eye formed by two circular arcs
-const OUTLINE = 24;
-const IRIS_R = 150, PUPIL_R = 68;
-const WAVES = [[430, 458], [486, 514]];
-
-function topArcY(x) {
-  return CY + EYE_D - Math.sqrt(EYE_R * EYE_R - (x - CX) ** 2);
+// ---- NazarSaathi 2.0 identity ----
+// EAS runs this file BEFORE native prebuild so launcher and splash images update.
+// Deep jade + mint vision mark + warm amber iris, no text baked into small icons.
+function roundRect(x, y, l, t, r, b, radius) {
+  let nx = Math.max(l + radius, Math.min(x, r - radius));
+  let ny = Math.max(t + radius, Math.min(y, b - radius));
+  return Math.hypot(x - nx, y - ny) <= radius;
 }
-function botArcY(x) {
-  return CY - EYE_D + Math.sqrt(EYE_R * EYE_R - (x - CX) ** 2);
-}
-function inEye(x, y, grow) {
-  const dx = x - CX;
-  if (Math.abs(dx) > EYE_R) return false;
-  const t = topArcY(x), b = botArcY(x);
-  // grow expands the almond outward by `grow` px (approx via vertical offset)
-  return y >= t - grow && y <= b + grow;
-}
-
-function waveAlpha(x, y) {
-  const dx = x - CX, dy = y - CY;
-  const d = Math.sqrt(dx * dx + dy * dy);
-  const ang = (Math.atan2(dy, dx) * 180) / Math.PI;
-  const inRange = (ang >= -42 && ang <= 42) || (ang >= 138 && ang <= 222);
-  if (!inRange) return 0;
-  for (const [r1, r2] of WAVES) {
-    if (d >= r1 && d <= r2) return 1;
+function color(x, y, size, transparent, splash) {
+  let px = x * 1024 / size, py = y * 1024 / size;
+  const out = transparent ? [0, 0, 0, 0] : (() => {
+    const z = .35 * px / 1024 + .65 * py / 1024;
+    return [Math.round(2 + z * 9), Math.round(104 - z * 53), Math.round(92 - z * 41), 255];
+  })();
+  function put(rgb, a = 255) {
+    const fa = a / 255, ba = out[3] / 255, mix = fa + ba * (1 - fa);
+    if (!mix) return;
+    out[0] = Math.round((rgb[0] * fa + out[0] * ba * (1 - fa)) / mix);
+    out[1] = Math.round((rgb[1] * fa + out[1] * ba * (1 - fa)) / mix);
+    out[2] = Math.round((rgb[2] * fa + out[2] * ba * (1 - fa)) / mix);
+    out[3] = Math.round(255 * mix);
   }
-  return 0;
-}
-
-// returns [r,g,b,a] for canvas coordinate (x, y) on a `size` canvas
-function sample(x, y, size, withBackground) {
-  const s = size / 1024;
-  const px = x / s, py = y / s;
-
-  if (withBackground) {
-    const t = y / size;
-    const r = Math.round(16 + (7 - 16) * t);
-    const g = Math.round(130 + (84 - 130) * t);
-    const b = Math.round(124 + (80 - 124) * t);
-    var base = [r, g, b, 255];
-  } else {
-    var base = [0, 0, 0, 0];
+  // A large, soft glowing emerald disc supports the icon without overcrowding.
+  if (!transparent) {
+    const d = Math.hypot(px - 500, py - 470);
+    if (d < 480) put([4, 155, 133], Math.round(28 * (1 - d / 480)));
+    if (roundRect(px, py, 24, 24, 1000, 1000, 236) &&
+        !roundRect(px, py, 36, 36, 988, 988, 226)) put([105, 239, 200], 75);
   }
-
-  let col = base;
-  const blend = (fg, alpha) => {
-    const a = alpha / 255;
-    col = [
-      Math.round(fg[0] * a + col[0] * (1 - a)),
-      Math.round(fg[1] * a + col[1] * (1 - a)),
-      Math.round(fg[2] * a + col[2] * (1 - a)),
-      Math.max(col[3], Math.round(alpha)),
-    ];
-  };
-
-  const WHITE = [245, 250, 250];
-  const IRIS = [242, 166, 90];
-  const PUPIL = [11, 18, 32];
-
-  // sound waves (behind eye)
-  const w = waveAlpha(px, py);
-  if (w > 0) blend(WHITE, 235);
-
-  // eye white fill
-  if (inEye(px, py, 0)) blend(WHITE, 255);
-
-  // iris
-  const dx = px - CX, dy = py - CY;
-  const dist = Math.sqrt(dx * dx + dy * dy);
-  if (dist <= IRIS_R) blend(IRIS, 255);
-  if (dist <= PUPIL_R) blend(PUPIL, 255);
-  // highlight
-  const hx = px - (CX - 44), hy = py - (CY - 44);
-  if (Math.sqrt(hx * hx + hy * hy) <= 22) blend(WHITE, 255);
-
-  // eye outline ring: between eye and eye+OUTLINE
-  const inOuter = inEye(px, py, OUTLINE);
-  const inInner = inEye(px, py, 0);
-  if (inOuter && !inInner) blend(WHITE, 255);
-
-  return col;
-}
-
-function render(size, withBackground, supersample) {
-  const rgba = Buffer.alloc(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      let r = 0, g = 0, b = 0, a = 0;
-      for (let sy = 0; sy < supersample; sy++) {
-        for (let sx = 0; sx < supersample; sx++) {
-          const u = x + (sx + 0.5) / supersample;
-          const v = y + (sy + 0.5) / supersample;
-          const c = sample(u, v, size, withBackground);
-          r += c[0]; g += c[1]; b += c[2]; a += c[3];
-        }
-      }
-      const n = supersample * supersample;
-      const i = (y * size + x) * 4;
-      rgba[i] = Math.round(r / n);
-      rgba[i + 1] = Math.round(g / n);
-      rgba[i + 2] = Math.round(b / n);
-      rgba[i + 3] = Math.round(a / n);
+  // Distinctive eye-shaped field of view.
+  const rx = (px - 498) / 356, ry = (py - 512) / 188;
+  const inside = Math.abs(rx) <= 1 && Math.abs(ry) <= Math.sqrt(Math.max(0, 1 - rx * rx));
+  // almond eye shape with pointed corners and a smooth upper/lower curve.
+  const eyeTop = 512 - 240 * Math.pow(Math.max(0, 1 - Math.pow((px - 480) / 377, 2)), .65);
+  const eyeBot = 512 + 240 * Math.pow(Math.max(0, 1 - Math.pow((px - 480) / 377, 2)), .65);
+  const eye = Math.abs(px - 480) <= 377 && py >= eyeTop && py <= eyeBot;
+  if (eye) put(splash ? [236, 255, 249] : [243, 255, 250]);
+  // Iris and central dark core.
+  const d = Math.hypot(px - 480, py - 512);
+  if (d < 162) put([255, 181, 113]);
+  if (d < 86) put([9, 61, 60]);
+  if (Math.hypot(px - 440, py - 460) < 28) put([255, 255, 255]);
+  // Mint sonar arcs outside the right edge, broken into separate rings.
+  const wx = px - 470, wy = py - 512;
+  const rad = Math.hypot(wx, wy);
+  const angle = Math.atan2(wy, wx) * 180 / Math.PI;
+  if (Math.abs(angle) < 46) {
+    for (const radius of [428, 476]) {
+      if (Math.abs(rad - radius) < 12) put(splash ? [155, 255, 219] : [167, 255, 224]);
     }
   }
-  return rgba;
+  return out;
+}
+
+function draw(size, transparent, splash = false, supersample = 1) {
+  const rgba = Buffer.alloc(size * size * 4);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const sums = [0,0,0,0];
+    for (let iy = 0; iy < supersample; iy++) for (let ix = 0; ix < supersample; ix++) {
+      const c = color(x + (ix + .5) / supersample, y + (iy + .5) / supersample,
+        size, transparent, splash);
+      for (let k = 0; k < 4; k++) sums[k] += c[k];
+    }
+    const pos = (y * size + x) * 4;
+    for (let k = 0; k < 4; k++) rgba[pos + k] = sums[k] / (supersample ** 2);
+  }
+  return encodePNG(size, size, rgba);
 }
 
 const outDir = path.join(__dirname, '..', 'assets', 'images');
 fs.mkdirSync(outDir, { recursive: true });
-
-process.stdout.write('Rendering icon (1024)…\n');
-fs.writeFileSync(path.join(outDir, 'icon.png'), encodePNG(1024, 1024, render(1024, true, 3)));
-
-process.stdout.write('Rendering splash logo (512, transparent)…\n');
-fs.writeFileSync(path.join(outDir, 'splash-logo.png'), encodePNG(512, 512, render(512, false, 3)));
-
-process.stdout.write('Rendering favicon (48)…\n');
-fs.writeFileSync(path.join(outDir, 'favicon.png'), encodePNG(48, 48, render(48, true, 4)));
-
-process.stdout.write('Done.\n');
+fs.writeFileSync(path.join(outDir, 'icon.png'), draw(1024, false));
+fs.writeFileSync(path.join(outDir, 'splash-logo.png'), draw(512, true, true, 2));
+fs.writeFileSync(path.join(outDir, 'adaptive-icon.png'), draw(512, true, true));
+fs.writeFileSync(path.join(outDir, 'favicon.png'), draw(64, false, false, 2));
+console.log('NazarSaathi identity regenerated: icon, splash, adaptive icon, favicon');

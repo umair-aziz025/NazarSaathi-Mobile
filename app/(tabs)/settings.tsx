@@ -1,429 +1,196 @@
-import { useEffect } from 'react';
-import {
-  StyleSheet,
-  Text,
-  View,
-  ScrollView,
-  Pressable,
-} from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Linking, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  Settings as SettingsIcon,
-  Languages,
-  Sun,
-  Moon,
-  Eye,
-  BookOpen,
-  Zap,
-  Gauge,
-  Crosshair,
-  Volume2,
-  RotateCcw,
-  ShieldCheck,
-  Sparkles,
-  Mic,
-  ChevronRight,
-} from 'lucide-react-native';
+import { useCameraPermissions } from 'expo-camera';
+import { Check, Camera, Languages, Mic, ShieldCheck, SlidersHorizontal, Speaker, RefreshCw } from 'lucide-react-native';
 import { useAppSettings, useLang } from '@/hooks/useAppSettings';
-import { SegmentedItem } from '@/components/SegmentedItem';
-import { Card } from '@/components/Card';
-import { Button } from '@/components/Button';
-import { SectionHeader } from '@/components/SectionHeader';
-import { SPACING, TYPO, RADIUS, LIGHT, DARK, isDark } from '@/lib/theme';
-import { t } from '@/lib/i18n';
-import { haptic } from '@/lib/haptics';
+import type { AppSettings } from '@/lib/types';
 import { logUsage } from '@/lib/supabase';
-import { AppSettings } from '@/lib/types';
+
+type KeyOption = { value: string; label: string; symbol?: string };
 
 export default function SettingsScreen() {
-  const {
-    settings,
-    update,
-    reset,
-    speaking,
-    stopSpeaking,
-    announceLocalized,
-    palette,
-    systemDark,
-  } = useAppSettings();
+  const { settings, update, reset, announceLocalized, palette, speaking, stopSpeaking } = useAppSettings();
   const lang = useLang();
-  const dark = isDark(settings.theme, systemDark);
+  const { width } = useWindowDimensions();
+  const compact = width < 365;
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+  const [microphoneGranted, setMicrophoneGranted] = useState(false);
 
-  useEffect(() => {
-    logUsage('settings_view', lang);
-  }, [lang]);
+  const refreshMic = useCallback(async () => {
+    if (Platform.OS === 'android') {
+      const granted = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
+      setMicrophoneGranted(granted);
+    }
+  }, []);
+  useEffect(() => { void refreshMic(); logUsage('settings_view', lang); }, [lang, refreshMic]);
 
-  const setLang = (language: AppSettings['language']) => {
-    haptic('light');
-    update({ language });
-    announceLocalized(
-      language === 'ur' ? t('spokenLanguageSwitched', 'en') : t('spokenLanguageSwitched', 'en'),
-      t('spokenLanguageSwitched', 'ur')
-    );
-  };
-
-  const setTheme = (theme: AppSettings['theme']) => {
-    haptic('light');
-    update({ theme });
-    if (theme === 'light') {
-      announceLocalized(t('themeSwitchedLight', 'en'), t('themeSwitchedLight', 'ur'));
-    } else if (theme === 'dark') {
-      announceLocalized(t('themeSwitchedDark', 'en'), t('themeSwitchedDark', 'ur'));
-    } else {
-      announceLocalized(
-        t('themeSwitchedAuto', 'en'),
-        t('themeSwitchedAuto', 'ur')
-      );
+  const choose = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
+    if (settings[key] === value) return;
+    update({[key]: value} as Partial<AppSettings>);
+    if (key === 'language') {
+      announceLocalized(value === 'ur' ? 'Switched to Urdu.' : 'Switched to English.',
+        value === 'ur' ? 'اردو منتخب کر لی گئی ہے۔' : 'انگریزی منتخب ہو گئی ہے۔');
     }
   };
 
-  const setVisionMode = (visionMode: AppSettings['visionMode']) => {
-    haptic('light');
-    update({ visionMode });
-    announceLocalized(
-      visionMode === 'reading' ? t('readingModeActive', 'en') : t('lookModeActive', 'en'),
-      visionMode === 'reading' ? t('readingModeActive', 'ur') : t('lookModeActive', 'ur')
-    );
-  };
-
-  const setModelSpeed = (modelSpeed: AppSettings['modelSpeed']) => {
-    haptic('light');
-    update({ modelSpeed });
-    announceLocalized(
-      modelSpeed === 'fast' ? t('modelSwitchedFast', 'en') : t('modelSwitchedDetailed', 'en'),
-      modelSpeed === 'fast' ? t('modelSwitchedFast', 'ur') : t('modelSwitchedDetailed', 'ur')
-    );
-  };
-
-  const setDensity = (density: AppSettings['density']) => {
-    haptic('light');
-    update({ density });
-    announceLocalized(
-      density === 'focus'
-        ? t('focusAssistOn', 'en')
-        : density === 'more'
-        ? t('moreDetectionsOn', 'en')
-        : t('done', 'en'),
-      density === 'focus'
-        ? t('focusAssistOn', 'ur')
-        : density === 'more'
-        ? t('moreDetectionsOn', 'ur')
-        : t('done', 'ur')
-    );
-  };
-
-  const toggleNarration = () => {
-    haptic('light');
-    const next = !settings.narrationEnabled;
-    update({ narrationEnabled: next });
-    announceLocalized(
-      next ? t('narrationResumed', 'en') : t('narrationPaused', 'en'),
-      next ? t('narrationResumed', 'ur') : t('narrationPaused', 'ur')
-    );
-  };
-
-  return (
-    <SafeAreaView
-      style={[styles.container, { backgroundColor: palette.background }]}
-      edges={['top']}
-    >
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
-      >
-        <Text style={{fontFamily:'Jakarta-Bold',fontSize:10,letterSpacing:1.9,color:palette.primary}}>04 / PERSONALIZE</Text>
-        <View style={styles.headerRow}>
-          <View style={{flex:1}}>
-            <Text style={{color:palette.text,fontFamily:'Jakarta-ExtraBold',fontSize:29,letterSpacing:-1}}>
-              {lang==='ur'?'آپ کی ترتیبات':'Make it yours.'}
+  const optionGroup = (name: string, current: string, options: KeyOption[], onChoose: (v: string) => void) => (
+    <View style={[styles.group, {borderColor:palette.border,backgroundColor:palette.surface}]} key={name}>
+      <Text accessibilityRole="header" style={[styles.groupTitle,{color:palette.text}]}>{name}</Text>
+      <View style={styles.chips}>
+        {options.map(option => {
+          const selected = current === option.value;
+          return <Pressable
+            key={option.value} accessibilityRole="radio"
+            accessibilityState={{selected}}
+            accessibilityLabel={option.label}
+            onPress={()=>onChoose(option.value)}
+            style={({pressed})=>[styles.chip,{
+              minWidth: compact ? '46%' : 85,
+              flexGrow: 1,
+              backgroundColor:selected?palette.primarySoft:palette.background,
+              borderColor:selected?palette.primary:palette.border,
+              opacity:pressed?.8:1
+            }]}>
+            <Text numberOfLines={2} style={[styles.chipText,{color:selected?palette.primary:palette.text}]}>
+              {option.symbol ? option.symbol + '  ' : ''}{option.label}
             </Text>
-            <Text style={{color:palette.textSecondary,fontSize:13,marginTop:6,lineHeight:21}}>
-              {lang==='ur'?'اپنی پسند کا انداز اور زبان منتخب کریں۔':'Your comfort, language and preferences.'}
-            </Text>
-          </View>
-          <View style={{width:48,height:48,borderRadius:16,alignItems:'center',justifyContent:'center',backgroundColor:palette.primarySoft}}>
-            <SettingsIcon color={palette.primary} size={23} strokeWidth={2} />
-          </View>
-        </View>
+            {selected?<Check size={14} color={palette.primary}/>:null}
+          </Pressable>;
+        })}
+      </View>
+    </View>
+  );
 
-        <Card palette={palette} elevated style={{ marginTop: SPACING.md }}>
-          <SectionHeader
-            palette={palette}
-            title={t('language', lang)}
-            icon={<Languages color={palette.primary} size={20} strokeWidth={2} />}
-          />
-          <View style={styles.segRow}>
-            <SegmentedItem
-              palette={palette}
-              label={t('english', lang)}
-              value="EN"
-              active={settings.language === 'en'}
-              onPress={() => setLang('en')}
-            />
-            <SegmentedItem
-              palette={palette}
-              label={t('urdu', lang)}
-              value="اردو"
-              active={settings.language === 'ur'}
-              onPress={() => setLang('ur')}
-            />
-          </View>
-        </Card>
+  const toggle = (label: string, detail: string, on: boolean, action: ()=>void) => (
+    <Pressable accessibilityRole="switch" accessibilityLabel={label}
+      accessibilityState={{checked:on}} onPress={action}
+      style={[styles.toggleRow,{borderColor:palette.border,backgroundColor:palette.surface}]}>
+      <View style={{flex:1,paddingRight:12}}>
+        <Text style={[styles.toggleTitle,{color:palette.text}]}>{label}</Text>
+        <Text style={[styles.hint,{color:palette.textSecondary}]}>{detail}</Text>
+      </View>
+      <View style={[styles.toggleTrack,{backgroundColor:on?palette.primary:palette.border}]}>
+        <View style={[styles.toggleKnob,{alignSelf:on?'flex-end':'flex-start'}]}/>
+      </View>
+    </Pressable>
+  );
 
-        <Card palette={palette} elevated style={{ marginTop: SPACING.md }}>
-          <SectionHeader
-            palette={palette}
-            title={t('theme', lang)}
-            icon={
-              dark ? (
-                <Moon color={palette.secondary} size={20} strokeWidth={2} />
-              ) : (
-                <Sun color={palette.accent} size={20} strokeWidth={2} />
-              )
-            }
-          />
-          <View style={styles.segRow}>
-            <SegmentedItem
-              palette={palette}
-              label={t('autoTheme', lang)}
-              value="A"
-              active={settings.theme === 'system'}
-              onPress={() => setTheme('system')}
-            />
-            <SegmentedItem
-              palette={LIGHT}
-              label={t('lightTheme', lang)}
-              value="☀"
-              active={settings.theme === 'light'}
-              onPress={() => setTheme('light')}
-            />
-            <SegmentedItem
-              palette={DARK}
-              label={t('darkTheme', lang)}
-              value="☾"
-              active={settings.theme === 'dark'}
-              onPress={() => setTheme('dark')}
-            />
-          </View>
-        </Card>
+  return <SafeAreaView style={{flex:1,backgroundColor:palette.background}} edges={['top']}>
+    <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <View style={styles.titleRow}>
+        <SlidersHorizontal color={palette.primary} size={25}/>
+        <Text accessibilityRole="header" style={[styles.title,{color:palette.text}]}>
+          {lang==='ur'?'ترتیبات':'Settings'}
+        </Text>
+      </View>
+      <Text style={[styles.subtitle,{color:palette.textSecondary}]}>
+        {lang==='ur'?'آواز، کیمرہ اور فون کی اجازتیں':'Compact controls for speech, vision and permissions'}
+      </Text>
 
-        <Card palette={palette} elevated style={{ marginTop: SPACING.md }}>
-          <SectionHeader
-            palette={palette}
-            title={t('vision', lang)}
-            icon={<Eye color={palette.primary} size={20} strokeWidth={2} />}
-          />
-          <View style={styles.segRow}>
-            <SegmentedItem
-              palette={palette}
-              label={t('lookMode', lang)}
-              value="👀"
-              active={settings.visionMode === 'look'}
-              onPress={() => setVisionMode('look')}
-            />
-            <SegmentedItem
-              palette={palette}
-              label={t('readingMode', lang)}
-              value="📖"
-              active={settings.visionMode === 'reading'}
-              onPress={() => setVisionMode('reading')}
-            />
-          </View>
+      {optionGroup(lang==='ur'?'زبان':'Language',settings.language,[
+        {value:'en',label:'English'}, {value:'ur',label:'اردو'}
+      ],v=>choose('language',v as AppSettings['language']))}
 
-          <View style={[styles.segRow, { marginTop: SPACING.sm }]}>
-            <SegmentedItem
-              palette={palette}
-              label={t('fastModel', lang)}
-              value={lang === 'ur' ? 'تیز' : 'Fast'}
-              icon={<Zap color={palette.warning} size={18} strokeWidth={2} />}
-              active={settings.modelSpeed === 'fast'}
-              onPress={() => setModelSpeed('fast')}
-            />
-            <SegmentedItem
-              palette={palette}
-              label={t('detailedModel', lang)}
-              value={lang === 'ur' ? 'بہتر' : 'Detailed'}
-              icon={<Gauge color={palette.secondary} size={18} strokeWidth={2} />}
-              active={settings.modelSpeed === 'detailed'}
-              onPress={() => setModelSpeed('detailed')}
-            />
-          </View>
+      {optionGroup(lang==='ur'?'تھیم':'Appearance',settings.theme,[
+        {value:'system',label:'Auto'}, {value:'light',label:'Light'}, {value:'dark',label:'Dark'}
+      ],v=>choose('theme',v as AppSettings['theme']))}
 
-          <View style={[styles.segRow, { marginTop: SPACING.sm }]}>
-            <SegmentedItem
-              palette={palette}
-              label={lang === 'ur' ? 'معیاری' : 'Standard'}
-              value={lang === 'ur' ? 'عمومی' : 'Normal'}
-              active={settings.density === 'standard'}
-              onPress={() => setDensity('standard')}
-            />
-            <SegmentedItem
-              palette={palette}
-              label={t('moreDetections', lang)}
-              value="+"
-              icon={<Eye color={palette.primary} size={16} strokeWidth={2} />}
-              active={settings.density === 'more'}
-              onPress={() => setDensity('more')}
-            />
-            <SegmentedItem
-              palette={palette}
-              label={t('focusAssist', lang)}
-              value="◎"
-              icon={<Crosshair color={palette.accent} size={16} strokeWidth={2} />}
-              active={settings.density === 'focus'}
-              onPress={() => setDensity('focus')}
-            />
-          </View>
-        </Card>
+      {optionGroup(lang==='ur'?'کیمرہ موڈ':'Vision mode',settings.visionMode,[
+        {value:'look',label:lang==='ur'?'پہچان':'Detect'},
+        {value:'reading',label:lang==='ur'?'پڑھیں':'Read text'}
+      ],v=>choose('visionMode',v as AppSettings['visionMode']))}
 
-        <Card palette={palette} elevated style={{ marginTop: SPACING.md }}>
-          <SectionHeader
-            palette={palette}
-            title={lang === 'ur' ? 'بیان' : 'Narration'}
-            icon={<Volume2 color={palette.primary} size={20} strokeWidth={2} />}
-          />
-          <Pressable
-            onPress={toggleNarration}
-            style={({ pressed }) => [
-              styles.toggleRow,
-              {
-                backgroundColor: settings.narrationEnabled
-                  ? palette.primarySoft
-                  : palette.surface,
-                borderColor: settings.narrationEnabled
-                  ? palette.primary
-                  : palette.border,
-                opacity: pressed ? 0.85 : 1,
-              },
-            ]}
-          >
-            <View style={styles.toggleTextWrap}>
-              <Text
-                style={{
-                  color: settings.narrationEnabled
-                    ? palette.primary
-                    : palette.text,
-                  ...TYPO.h3,
-                }}
-              >
-                {settings.narrationEnabled
-                  ? t('descriptionsOn', lang)
-                  : t('descriptionsOff', lang)}
-              </Text>
-              <Text style={{ color: palette.textMuted, ...TYPO.caption }}>
-                {lang === 'ur'
-                  ? 'مسلسل منظر کا بیان'
-                  : 'Continuous scene narration'}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.switch,
-                {
-                  backgroundColor: settings.narrationEnabled
-                    ? palette.primary
-                    : palette.border,
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.switchKnob,
-                  {
-                    transform: [
-                      { translateX: settings.narrationEnabled ? 20 : 0 },
-                    ],
-                  },
-                ]}
-              />
-            </View>
-          </Pressable>
-        </Card>
+      {toggle(lang==='ur'?'آواز میں تفصیل':'Spoken descriptions',
+        lang==='ur'?'شناخت کے بعد بولیں':'Announce recognized categories',
+        settings.narrationEnabled,()=>choose('narrationEnabled',!settings.narrationEnabled))}
+      {toggle(lang==='ur'?'خودکار شناخت':'Automatic snapshots',
+        lang==='ur'?'آٹھ سیکنڈ بعد فوٹو؛ تصویر جھٹک سکتی ہے':'Every ~8 seconds; may interrupt the camera preview',
+        settings.autoScanEnabled,()=>choose('autoScanEnabled',!settings.autoScanEnabled))}
 
-        <Card palette={palette} elevated style={{ marginTop: SPACING.md }}>
-          <SectionHeader
-            palette={palette}
-            title={t('builtWithResponsibility', lang)}
-            icon={<ShieldCheck color={palette.warning} size={20} strokeWidth={2} />}
-          />
-          <Text style={{ color: palette.textSecondary, ...TYPO.body }}>
-            {t('disclaimer', lang)}
+      <View style={[styles.group,{borderColor:palette.border,backgroundColor:palette.surface}]}>
+        <View style={{flexDirection:'row',alignItems:'center',gap:9}}>
+          <ShieldCheck size={21} color={palette.primary}/>
+          <Text accessibilityRole="header" style={[styles.groupTitle,{color:palette.text,marginBottom:0}]}>
+            {lang==='ur'?'فون کی اجازتیں':'Device permissions'}
           </Text>
-        </Card>
-
-        <Button
-          palette={palette}
-          variant="ghost"
-          size="md"
-          onPress={() => {
-            haptic('medium');
-            reset();
-            announceLocalized(
-              'Settings reset to defaults.',
-              'ترتیبات ڈیفالٹ پر ری سیٹ کر دی گئیں۔'
-            );
-          }}
-          icon={<RotateCcw color={palette.text} size={16} strokeWidth={2} />}
-          style={{ marginTop: SPACING.lg }}
-        >
-          {t('resetSettings', lang)}
-        </Button>
-
-        <View style={{ height: SPACING.xxl }} />
-      </ScrollView>
-
-      {speaking ? (
-        <Pressable
-          onPress={stopSpeaking}
-          style={[styles.speakingPill, { backgroundColor: palette.primary }]}
-        >
-          <Mic color="#fff" size={14} strokeWidth={2} />
-          <Text style={{ color: '#fff', ...TYPO.micro }}>
-            {lang === 'ur' ? 'بولنا بند کریں' : 'Stop speaking'}
+        </View>
+        <Text style={[styles.hint,{color:palette.textSecondary,marginTop:8}]}>
+          {lang==='ur'?'اجازتیں فون کے سسٹم کے کنٹرول میں ہیں۔':'Android controls access. Voice commands cannot override a denied permission.'}
+        </Text>
+        <View style={styles.permissionRow}>
+          <Camera size={20} color={palette.primary}/>
+          <Text style={[styles.permissionName,{color:palette.text}]}>{lang==='ur'?'کیمرہ':'Camera'}</Text>
+          <Text style={{color:cameraPermission?.granted?palette.success:palette.warning,fontSize:12}}>
+            {cameraPermission?.granted?'Allowed':'Not allowed'}
+          </Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Request camera access"
+            onPress={()=>{void requestCameraPermission();}} style={[styles.permButton,{borderColor:palette.border}]}>
+            <Text style={{color:palette.primary,fontWeight:'700'}}>Allow</Text>
+          </Pressable>
+        </View>
+        <View style={styles.permissionRow}>
+          <Mic size={20} color={palette.primary}/>
+          <Text style={[styles.permissionName,{color:palette.text}]}>{lang==='ur'?'مائیک':'Microphone'}</Text>
+          <Text style={{color:microphoneGranted?palette.success:palette.warning,fontSize:12}}>
+            {microphoneGranted?'Allowed':'Not allowed'}
+          </Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Request microphone access"
+            onPress={()=>{void (async()=>{
+              if(Platform.OS==='android'){
+                await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
+                await refreshMic();
+              }
+            })();}} style={[styles.permButton,{borderColor:palette.border}]}>
+            <Text style={{color:palette.primary,fontWeight:'700'}}>Allow</Text>
+          </Pressable>
+        </View>
+        <Pressable accessibilityRole="button" onPress={()=>{void Linking.openSettings();}}
+          style={[styles.systemSettings,{backgroundColor:palette.primarySoft}]}>
+          <Text style={{color:palette.primary,fontWeight:'700'}}>
+            {lang==='ur'?'فون کی اجازتوں کی سیٹنگ کھولیں':'Manage/revoke permissions in Android Settings'}
           </Text>
         </Pressable>
-      ) : null}
-    </SafeAreaView>
-  );
-}
+      </View>
 
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  scroll: { paddingHorizontal: 18, paddingTop: 15, paddingBottom: 135, maxWidth: 740, width: '100%', alignSelf: 'center' },
-  headerRow: { flexDirection: 'row', alignItems: 'center', marginTop: 7, marginBottom: 14, gap: 12 },
-  segRow: { flexDirection: 'row', gap: SPACING.sm },
-  toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.md,
-  },
-  toggleTextWrap: { flex: 1 },
-  switch: {
-    width: 44,
-    height: 26,
-    borderRadius: 13,
-    padding: 3,
-    justifyContent: 'center',
-  },
-  switchKnob: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: '#fff',
-  },
-  speakingPill: {
-    position: 'absolute',
-    bottom: SPACING.lg,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-    borderRadius: RADIUS.pill,
-    gap: SPACING.xs,
-  },
+      {toggle(lang==='ur'?'آواز بند کریں':'Stop speaking now',
+        lang==='ur'?'موجودہ اعلان ختم کریں':'Tap to cancel the current announcement',
+        speaking,stopSpeaking)}
+      <Pressable accessibilityRole="button"
+        onPress={()=>{reset();announceLocalized('Preferences restored.','ترتیبات پہلے جیسی کر دی گئیں۔');}}
+        style={[styles.reset,{borderColor:palette.border}]}>
+        <RefreshCw size={17} color={palette.text}/>
+        <Text style={{color:palette.text,fontWeight:'700'}}>
+          {lang==='ur'?'ترتیبات دوبارہ بنائیں':'Reset preferences'}
+        </Text>
+      </Pressable>
+      <Text style={[styles.warning,{color:palette.textSecondary}]}>
+        {lang==='ur'
+          ? 'یہ ایپ چلنے، ٹریفک یا سڑک پار کرنے کی حفاظتی رہنمائی نہیں دیتی۔'
+          : 'Experimental assistance only. Not a walking, road-crossing or obstacle-safety device.'}
+      </Text>
+    </ScrollView>
+  </SafeAreaView>;
+}
+const styles=StyleSheet.create({
+  scroll:{paddingHorizontal:16,paddingTop:12,paddingBottom:135,width:'100%',maxWidth:620,alignSelf:'center',gap:10},
+  titleRow:{flexDirection:'row',alignItems:'center',gap:10},
+  title:{fontFamily:'Jakarta-ExtraBold',fontSize:26},
+  subtitle:{fontSize:12,marginBottom:4},
+  group:{padding:13,borderRadius:16,borderWidth:1},
+  groupTitle:{fontFamily:'Jakarta-Bold',fontSize:15,marginBottom:9},
+  chips:{flexDirection:'row',flexWrap:'wrap',gap:7},
+  chip:{minHeight:43,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,borderWidth:1,borderRadius:11,paddingHorizontal:9,paddingVertical:8},
+  chipText:{fontSize:12,fontFamily:'Jakarta-Bold',textAlign:'center'},
+  toggleRow:{borderRadius:15,borderWidth:1,paddingHorizontal:13,paddingVertical:12,flexDirection:'row',alignItems:'center'},
+  toggleTitle:{fontSize:14,fontFamily:'Jakarta-Bold'},
+  hint:{fontSize:11,lineHeight:17,marginTop:3},
+  toggleTrack:{height:26,width:46,borderRadius:14,padding:3,justifyContent:'center'},
+  toggleKnob:{height:20,width:20,borderRadius:10,backgroundColor:'#FFFFFF'},
+  permissionRow:{flexDirection:'row',gap:8,alignItems:'center',marginTop:13},
+  permissionName:{flex:1,fontSize:13,fontFamily:'Jakarta-Bold'},
+  permButton:{borderWidth:1,borderRadius:9,paddingHorizontal:9,paddingVertical:7},
+  systemSettings:{marginTop:14,padding:12,borderRadius:11,alignItems:'center'},
+  reset:{borderWidth:1,borderRadius:14,flexDirection:'row',gap:10,alignItems:'center',justifyContent:'center',minHeight:48},
+  warning:{fontSize:11,lineHeight:17,paddingHorizontal:5}
 });

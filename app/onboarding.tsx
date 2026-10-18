@@ -1,4 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { useCameraPermissions } from 'expo-camera';
+import { requestNativeMicrophone } from '@/lib/nativeVision';
 import { ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -11,12 +13,29 @@ import { logUsage } from '@/lib/supabase';
 
 export default function OnboardingScreen(){
  const {update,speak,palette}=useAppSettings(),lang=useLang(),router=useRouter();
+ const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+ const [micGranted, setMicGranted] = useState(false);
+ const [requesting, setRequesting] = useState(false);
  useEffect(()=>{logUsage('onboarding_view',lang);},[lang]);
  const choose=(value:'en'|'ur')=>{haptic('light');update({language:value});};
- const finish=()=>{
-  haptic('medium');update({onboarded:true});logUsage('onboarding_complete',lang);
-  speak(lang==='ur'?'نظر ساتھی میں خوش آمدید۔ کیمرہ اور آواز کا استعمال شروع کریں۔':'Welcome to NazarSaathi. Your camera and voice tools are ready to explore.');
+ const finish=async()=>{
+  if(requesting)return;
+  setRequesting(true);
+  // Permission prompts are triggered only after the user selects Continue.
+  // If denied, the app still opens with typed controls and a clear Settings route.
+  let cameraAllowed=!!cameraPermission?.granted, micAllowed=micGranted;
+  try {
+    if(!cameraAllowed)cameraAllowed=!!(await requestCameraPermission())?.granted;
+    if(!micAllowed)micAllowed=await requestNativeMicrophone();
+    setMicGranted(micAllowed);
+  }catch{}
+  update({onboarded:true});
+  logUsage('onboarding_complete',lang);
+  speak(lang==='ur'
+    ? 'نظر ساتھی تیار ہے۔ وائس ٹیب کھول کر مائیک دبائیں اور ایک حکم بولیں۔'
+    : 'NazarSaathi is ready. Open Voice, tap the microphone and speak one command. You can manage permissions in Settings.');
   router.replace('/(tabs)');
+  setRequesting(false);
  };
  const features=[
   {n:'01',Icon:ScanEye,title:lang==='ur'?'دیکھو اور سمجھو':'Explore with vision',body:lang==='ur'?'کیمرے کا منظر اور مستقبل کی شناخت کی سہولت':'Camera preview and vision tools',color:'#AAF6D8'},
@@ -57,7 +76,7 @@ export default function OnboardingScreen(){
     })}
    </View>
    <Pressable accessibilityRole="button" accessibilityLabel={lang==='ur'?'تعارف سنیں':'Hear the introduction'} onPress={()=>{
-     speak(lang==='ur'?'نظر ساتھی میں خوش آمدید۔ یہاں کیمرہ، آواز اور ڈیمو چیک پوائنٹس موجود ہیں۔':'Welcome. NazarSaathi has a camera preview, spoken responses and demo checkpoints. Actual object detection and native speech recognition still need implementation.');
+     speak(lang==='ur'?'نظر ساتھی میں خوش آمدید۔ یہاں کیمرہ، آواز اور ڈیمو چیک پوائنٹس موجود ہیں۔':'Welcome. NazarSaathi offers camera vision, text reading and optional voice commands. Before continuing, please allow camera and microphone access if you want these features. Voice listens only when you tap the microphone.');
    }} style={[styles.hear,{backgroundColor:palette.primarySoft,borderColor:palette.border}]}>
      <Headphones color={palette.primary} size={21}/>
      <View style={{flex:1}}><Text style={[styles.hearTitle,{color:palette.text}]}>{lang==='ur'?'تعارف سنیں':'Hear this introduction'}</Text><Text style={[styles.hearBody,{color:palette.textSecondary}]}>{lang==='ur'?'آواز سننے کے لیے ٹیپ کریں':'Tap for a spoken guide'}</Text></View>
@@ -65,11 +84,24 @@ export default function OnboardingScreen(){
    </Pressable>
    <View style={[styles.notice,{borderColor:palette.border}]}>
     <ShieldCheck color={palette.primary} size={19}/>
-    <Text style={[styles.noticeText,{color:palette.textSecondary}]}>{lang==='ur'?'تحقیقی نمونہ ہے، مصدقہ نقل و حرکت کا آلہ نہیں۔ کیمرہ کی شناخت اور مائیکروفون کی خصوصیات ابھی مکمل نہیں۔':'Research prototype, not a mobility-safety aid. Native object detection and microphone speech recognition are not yet connected.'}</Text>
+    <Text style={[styles.noticeText,{color:palette.textSecondary}]}>{lang==='ur'?'تحقیقی نمونہ ہے، مصدقہ نقل و حرکت کا آلہ نہیں۔ کیمرہ کی شناخت اور مائیکروفون کی خصوصیات ابھی مکمل نہیں۔':'Research prototype, not a mobility-safety aid. Your camera and microphone remain under Android permission control; a speech command cannot bypass a denied permission.'}</Text>
    </View>
-   <Pressable accessibilityRole="button" accessibilityLabel={lang==='ur'?'شروع کریں':'Get started'}
+   <View style={[styles.notice,{borderColor:palette.border,backgroundColor:palette.primarySoft,padding:13,borderRadius:14}]}>
+     <ShieldCheck color={palette.primary} size={23}/>
+     <View style={{flex:1}}>
+       <Text style={{color:palette.text,fontFamily:'Jakarta-Bold',fontSize:15}}>
+         {lang==='ur'?'کیمرے اور مائیک کی اجازت':'Camera and microphone permissions'}
+       </Text>
+       <Text style={{color:palette.textSecondary,fontSize:12,lineHeight:19,marginTop:4}}>
+         {lang==='ur'
+           ? 'جاری رکھیں دبانے پر اینڈرائیڈ آپ سے اجازت پوچھے گا۔ بعد میں سیٹنگز میں بدل سکتے ہیں۔'
+           : 'Continue will ask Android for camera and microphone access. Either permission can be denied and managed later in Settings.'}
+       </Text>
+     </View>
+   </View>
+   <Pressable accessibilityRole="button" accessibilityLabel={lang==='ur'?'اجازتیں پوچھیں اور شروع کریں':'Request permissions and continue'}
     onPress={finish} style={({pressed})=>[styles.cta,{backgroundColor:palette.primary,opacity:pressed?.83:1}]}>
-    <Text style={[styles.ctaText,{color:palette.primary==='#8CF4D1'?'#063E34':'#FFFFFF'}]}>{lang==='ur'?'شروع کریں':'Get started'}</Text>
+    <Text style={[styles.ctaText,{color:palette.primary==='#8CF4D1'?'#063E34':'#FFFFFF'}]}>{requesting?(lang==='ur'?'براہ کرم انتظار کریں':'Requesting permissions…'):(lang==='ur'?'اجازتیں دے کر شروع کریں':'Continue · request permissions')}</Text>
     <ArrowRight color={palette.primary==='#8CF4D1'?'#063E34':'#FFFFFF'} size={22}/>
    </Pressable>
  </ScrollView></SafeAreaView>;

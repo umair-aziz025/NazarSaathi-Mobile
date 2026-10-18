@@ -17,6 +17,7 @@ export type AppSettings = {
   modelSpeed: ModelSpeed;
   density: DetectionDensity;
   narrationEnabled: boolean;
+  autoScanEnabled: boolean;
   zoom: number;
   cameraFacing: CameraFacing;
   onboarded: boolean;
@@ -29,6 +30,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   modelSpeed: 'fast',
   density: 'standard',
   narrationEnabled: true,
+  autoScanEnabled: false,
   zoom: 1,
   cameraFacing: 'back',
   onboarded: false,

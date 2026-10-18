@@ -7,7 +7,7 @@
     "icon": "./assets/images/icon.png",
     "scheme": "nazarsaathi",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#F5F8F7",
+    "backgroundColor": "#053C39",
     "ios": {
       "supportsTablet": true
     },
@@ -24,9 +24,13 @@
         "expo-splash-screen",
         {
           "image": "./assets/images/splash-logo.png",
-          "imageWidth": 200,
+          "imageWidth": 220,
           "resizeMode": "contain",
-          "backgroundColor": "#F5F8F7"
+          "backgroundColor": "#053C39",
+          "dark": {
+            "image": "./assets/images/splash-logo.png",
+            "backgroundColor": "#052A30"
+          }
         }
       ],
       "expo-status-bar",
@@ -47,7 +51,11 @@
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO"
-      ]
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundColor": "#053C39"
+      }
     },
     "owner": "umair6172",
     "extra": {

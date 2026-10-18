@@ -36,6 +36,11 @@ export const COMMAND_ACTIONS = [
   'start_camera',
   'stop_camera',
   'what_is_in_front',
+  'auto_scan_on',
+  'auto_scan_off',
+  'open_places',
+  'open_settings',
+  'scan_barcode',
 ] as const;
 
 export type CommandAction = (typeof COMMAND_ACTIONS)[number];
@@ -46,6 +51,11 @@ type Rule = {
 };
 
 const RULES: Rule[] = [
+  { action: 'auto_scan_off', patterns: ['stop automatic detection', 'automatic scanning off', 'disable auto scan', 'آٹو اسکین بند', 'خودکار شناخت بند'] },
+  { action: 'auto_scan_on', patterns: ['start automatic detection', 'automatic scanning on', 'enable auto scan', 'آٹو اسکین چالو', 'خودکار شناخت چالو'] },
+  { action: 'open_places', patterns: ['open places', 'show checkpoints', 'open checkpoints', 'جگہوں پر جاؤ', 'چیک پوائنٹس کھولو'] },
+  { action: 'open_settings', patterns: ['open settings', 'show settings', 'ترتیبات کھولو', 'سیٹنگز کھولو'] },
+  { action: 'scan_barcode', patterns: ['scan qr', 'scan barcode', 'scan a code', 'کیو آر اسکین', 'بارکوڈ اسکین'] },
   {
     action: 'flip_camera',
     patterns: ['flip camera', 'camera flip', 'کیمرہ پلٹ', 'پلٹ کیمرہ'],
@@ -121,11 +131,11 @@ const RULES: Rule[] = [
   },
   {
     action: 'speak_urdu',
-    patterns: ['speak urdu', 'اردو بولو', 'انگریزی بولو', 'urdu please'],
+    patterns: ['speak urdu', 'اردو بولو', 'urdu please', 'switch to urdu', 'change language to urdu', 'اردو میں بات کرو'],
   },
   {
     action: 'speak_english',
-    patterns: ['speak english', 'english please', 'انگریزی بولو'],
+    patterns: ['speak english', 'english please', 'انگریزی بولو', 'switch to english', 'change language to english'],
   },
   {
     action: 'light_theme',
@@ -206,7 +216,7 @@ export function parseVoiceCommand(
 
   // Special: "انگریزی بولو" means speak English; "اردو بولو" means speak Urdu.
   if (lower.includes('انگریزی') || lower.includes('english')) {
-    if (lower.includes('بولو') || lower.includes('speak')) {
+    if (lower.includes('بولو') || lower.includes('speak') || lower.includes('switch') || lower.includes('change') || lower.includes('بات')) {
       return { action: 'speak_english', rawText: text, matched: true };
     }
   }
@@ -231,7 +241,11 @@ export function parseVoiceCommand(
 }
 
 export const ALL_COMMAND_PHRASES: { en: string; ur: string }[] = [
-  { en: 'Show entire image', ur: 'پوری تصویر دکھاؤ' },
+  { en: 'Open places', ur: 'چیک پوائنٹس کھولو' },
+  { en: 'Scan QR', ur: 'کیو آر اسکین' },
+  { en: 'Open settings', ur: 'سیٹنگز کھولو' },
+  { en: 'Automatic scanning on', ur: 'آٹو اسکین چالو' },
+  { en: 'Automatic scanning off', ur: 'آٹو اسکین بند' },
   { en: 'Fill camera frame', ur: 'کیمرہ فل کرو' },
   { en: 'Front camera', ur: 'فرنٹ کیمرہ' },
   { en: 'Back camera', ur: 'بیک کیمرہ' },
