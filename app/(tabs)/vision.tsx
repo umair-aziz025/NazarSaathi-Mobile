@@ -31,7 +31,7 @@ export default function VisionScreen(){
   camera,active:running,ready,facing:settings.cameraFacing,language:lang,
   reading:mode==='reading',narration:settings.narrationEnabled,speaking,autoScan:settings.autoScanEnabled,announce:announceLocalized,
  });
- const start=useCallback(async()=>{
+ const start=useCallback(async(silent=false)=>{
   try{
    const allowed=permission?.granted?permission:await requestPermission();
    if(!allowed?.granted){
@@ -43,13 +43,13 @@ export default function VisionScreen(){
      return;
    }
    setCameraError('');setReady(false);setActive(true);setFullscreen(true);
-   announceLocalized('Camera started. Speak 'describe my surroundings' or enable automatic analysis for spoken results. Results are only approximate and do not show whether a route is safe.',
-    'کیمرہ شروع ہے۔ چیزوں کا وقفے وقفے سے جائزہ لیا جا رہا ہے۔ یہ محفوظ راستے کی ضمانت نہیں۔');
+   if(!silent) announceLocalized("Camera started. Say describe my surroundings for spoken results. Camera analysis is approximate and not a safe-navigation aid.",
+    'کیمرہ شروع ہے۔ یہ محفوظ راستے کی ضمانت نہیں۔');
   }catch(e){announceLocalized('Unable to start the camera.','کیمرہ شروع نہیں ہو سکا۔');}
  },[permission,requestPermission,announceLocalized,active]);
- const stop=useCallback(()=>{
+ const stop=useCallback((silent=false)=>{
   setActive(false);setReady(false);setFullscreen(false);
-  announceLocalized('Camera stopped.','کیمرہ بند کر دیا گیا ہے۔');
+  if(!silent) announceLocalized('Camera stopped.','کیمرہ بند کر دیا گیا ہے۔');
  },[announceLocalized]);
  const analyze=useCallback(async(read:boolean)=>{
   if(!running||!ready){announceLocalized('Start the camera and wait until the preview is ready.','پہلے کیمرہ شروع کریں۔');return;}
@@ -69,10 +69,10 @@ export default function VisionScreen(){
    const request=typeof params.request==='string'?params.request:'';
    if(!command || !request || incoming.current===request)return;
    incoming.current=request;
-   if(command==='stop'){stop();return;}
+   if(command==='stop'){stop(true);return;}
    if(command==='read'||command==='reading'){setMode('reading');update({visionMode:'reading'});}
    else {setMode('look');update({visionMode:'look'});}
-   void start();
+   void start(true);
  },[params.command,params.request,start,stop,update]);
  // Requests have unique IDs, so repeated "describe scene" commands are not lost.
  const handledAction=useRef('');

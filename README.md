@@ -36,6 +36,16 @@ The original synthetic detection demo was removed. The Android native module use
 
 Native Android splash and launcher resources cannot be refreshed by JavaScript OTA updates; rebuild and reinstall the APK.
 
+## Voice-first control (new, device testing required)
+
+The app now has **one app-wide voice assistant** instead of separate microphone listeners on the Vision and Voice tabs. When users explicitly grant microphone permission in onboarding, hands-free voice control is enabled while the app is in the foreground. They can disable/re-enable it from the Voice tab or Settings, and say **"stop listening"** at any time to opt out.
+
+SpeechRecognizer is **session-based**, not a true always-on wake-word engine. While voice control is enabled, the app starts another short listening session after the previous result/timeout; **listening pauses during text-to-speech** so speech output does not become a new command. Recognition is device-dependent and only works when Android provides a compatible speech service for en-US/ur-PK. Microphone permissions remain controlled by Android. If the app is closed or in background it does not listen; no background recording or wake-word detection is implemented. Accessibility services/OS permission prompts are still required for initial enablement.
+
+The command router supports English/Urdu aliases and common verbs: **open/start/enable camera**, **close/stop/turn off camera**, **front/back/flip camera**, **what's in front of me**, **read text**, **open/close QR scanner**, **open places/settings/home**, **light/dark/automatic theme**, **switch to Urdu/English**, **zoom**, and **enable/disable automatic descriptions and speech feedback**. Each recognition result carries an ID; scene requests carry a separate unique route request ID, so repeating "what's in front" runs analysis again without stacking multiple camera screens.
+
+Speaking **"open camera"** enables coarse, automatic ML Kit sampling and narration rather than requiring an Analyze button. This is still snapshot-based (about 8-second intervals): taking a photo can pause/flicker on certain Android camera drivers, and the classifier cannot provide reliable realtime object tracking or hazard navigation. **Frame-processor video inference is future work and this is not a safe mobility aid.** The visible Analyze button remains as an optional control for sighted helpers and screen readers.
+
 ## Android setup
 
 **Requirements:** Node.js 22.13+, npm, Android Studio and an Android phone (recommended). Generated `android/` and `ios/` projects are intentionally gitignored; the native Android code lives in `modules/nazarsaathi-vision/`.

@@ -6,7 +6,7 @@ export const COMMAND_ACTIONS = [
   'scan_barcode','close_scanner','open_places','open_settings','open_home','open_voice',
   'zoom_in','zoom_out','describe_continuously','pause_descriptions',
   'auto_scan_on','auto_scan_off','speak_urdu','speak_english',
-  'light_theme','dark_theme','auto_theme','fast_model','detailed_model',
+  'light_theme','dark_theme','auto_theme','toggle_theme','toggle_language','fast_model','detailed_model',
   'more_detections','focus_assist_on','help','available_functions',
   'current_settings','stop_voice_control','start_voice_control',
   'speech_output_on','speech_output_off'
@@ -55,6 +55,7 @@ export function parseVoiceCommand(text:string,_lang:Language):VoiceCommandResult
  const changeLanguage=['speak','switch','change','set','language','talk','use','بولو','بولیں','بدلو','کر دو','منتخب','بات','زبان'];
  if(intent(s,urdu,changeLanguage))return output('speak_urdu');
  if(intent(s,english,changeLanguage))return output('speak_english');
+ if(has(s,['switch language','change language','زبان بدلو','زبان تبدیل کرو']))return output('toggle_language');
 
  const voiceNoun=['voice control','voice assistant','listening','microphone','hands free','handsfree','مائیک','آواز سے حکم','سننا','وائس کنٹرول'];
  if(intent(s,voiceNoun,offVerbs)||has(s,['stop listening','stop voice','be quiet','خاموش ہو جاؤ','سننا بند کرو']))return output('stop_voice_control');
@@ -87,12 +88,13 @@ export function parseVoiceCommand(text:string,_lang:Language):VoiceCommandResult
  const auto=['automatic detection','automatic scanning','auto scan','auto detection','auto analyze','auto analyse','خودکار شناخت','آٹو اسکین','مسلسل شناخت'];
  if(intent(s,auto,offVerbs))return output('auto_scan_off');
  if(intent(s,auto,onVerbs))return output('auto_scan_on');
- if(has(s,['pause descriptions','stop descriptions','stop narrating','be silent','stop describing','بیان بند','بتانا بند کرو','تفصیل بند']))return output('pause_descriptions');
- if(has(s,['resume descriptions','describe continuously','start descriptions','describe automatically','turn on narration','بیان چالو','مسلسل بتاؤ','تفصیل شروع']))return output('describe_continuously');
+ if(has(s,['pause descriptions','stop descriptions','turn off descriptions','disable narration','stop narrating','be silent','stop describing','بیان بند','بتانا بند کرو','تفصیل بند']))return output('pause_descriptions');
+ if(has(s,['resume descriptions','describe continuously','start descriptions','turn on descriptions','describe automatically','turn on narration','بیان چالو','مسلسل بتاؤ','تفصیل شروع']))return output('describe_continuously');
 
  if(has(s,['dark theme','dark mode','night mode','ڈارک تھیم','گہرا تھیم','رات والا تھیم']))return output('dark_theme');
  if(has(s,['light theme','light mode','white theme','day mode','لائٹ تھیم','سفید تھیم']))return output('light_theme');
  if(has(s,['auto theme','automatic theme','system theme','آٹو تھیم','خودکار تھیم']))return output('auto_theme');
+ if(has(s,['switch theme','change theme','toggle theme','تھیم بدلو','تھیم تبدیل کرو']))return output('toggle_theme');
 
  if(has(s,['fast model','تیز ماڈل']))return output('fast_model');
  if(has(s,['detailed model','better model','بہتر ماڈل']))return output('detailed_model');

@@ -95,7 +95,7 @@ export default function OnboardingScreen(){
        <Text style={{color:palette.textSecondary,fontSize:12,lineHeight:19,marginTop:4}}>
          {lang==='ur'
            ? 'جاری رکھیں دبانے پر اینڈرائیڈ آپ سے اجازت پوچھے گا۔ بعد میں سیٹنگز میں بدل سکتے ہیں۔'
-           : 'Continue asks Android for camera and microphone access. If you allow the mic, hands-free listening starts while the app is open and pauses while NazarSaathi speaks. Say 'stop listening' to turn it off.'}
+           : "Continue asks Android for camera and microphone access. Allow the microphone to enable hands-free listening while the app is open. Say stop listening to disable it."}
        </Text>
      </View>
    </View>

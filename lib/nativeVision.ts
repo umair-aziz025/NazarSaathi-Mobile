@@ -26,6 +26,7 @@ export const nativeVisionAvailable=Platform.OS==='android'&&!!instance;
 export async function requestNativeMicrophone():Promise<boolean>{
  if(Platform.OS!=='android')return false;
  try{
+  if(await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO))return true;
   const result=await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,{
    title:'NazarSaathi voice commands',
    message:'Allow microphone access so you can control the app by speaking in Urdu or English.',

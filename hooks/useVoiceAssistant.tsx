@@ -46,12 +46,12 @@ export function VoiceAssistantProvider({children}:{children:React.ReactNode}){
  const navigate=useCallback((screen:'vision'|'checkpoints'|'settings'|'index'|'voice',command?:string)=>{
    const token=String(++actionCount.current);
    if(screen==='vision'){
-     router.push({pathname:'/(tabs)/vision',params:{command:command||'start',request:token}});
+     router.navigate({pathname:'/(tabs)/vision',params:{command:command||'start',request:token}});
    }else if(screen==='checkpoints'){
-     router.push({pathname:'/(tabs)/checkpoints',params:command?{scan:command==='scan'?token:'close-'+token}:{}});
-   }else if(screen==='settings')router.push('/(tabs)/settings');
-   else if(screen==='index')router.push('/(tabs)');
-   else router.push('/(tabs)/voice');
+     router.navigate({pathname:'/(tabs)/checkpoints',params:command?{scan:command==='scan'?token:'close-'+token}:{}});
+   }else if(screen==='settings')router.navigate('/(tabs)/settings');
+   else if(screen==='index')router.navigate('/(tabs)');
+   else router.navigate('/(tabs)/voice');
  },[router]);
  const dispatchCommand=useCallback((action:string,raw:string)=>{
    const s=settingsRef.current;
@@ -74,9 +74,9 @@ export function VoiceAssistantProvider({children}:{children:React.ReactNode}){
        navigate('vision','read');say('Reading English text in the camera.','کیمرے میں انگریزی متن پڑھ رہا ہوں۔');break;
      case 'reading_mode': update({visionMode:'reading'});navigate('vision','reading');break;
      case 'look_mode': update({visionMode:'look'});navigate('vision','look');break;
-     case 'front_camera': update({cameraFacing:'front'});say('Front camera.','سامنے والا کیمرہ۔');break;
-     case 'back_camera': update({cameraFacing:'back'});say('Back camera.','پیچھے والا کیمرہ۔');break;
-     case 'flip_camera':update({cameraFacing:s.cameraFacing==='back'?'front':'back'});say('Camera switched.','کیمرہ تبدیل ہو گیا۔');break;
+     case 'front_camera': update({cameraFacing:'front'});navigate('vision','start');say('Front camera.','سامنے والا کیمرہ۔');break;
+     case 'back_camera': update({cameraFacing:'back'});navigate('vision','start');say('Back camera.','پیچھے والا کیمرہ۔');break;
+     case 'flip_camera':update({cameraFacing:s.cameraFacing==='back'?'front':'back'});navigate('vision','start');say('Camera switched.','کیمرہ تبدیل ہو گیا۔');break;
      case 'scan_barcode':navigate('checkpoints','scan');say('QR scanner is opening.','کیو آر اسکینر کھل رہا ہے۔');break;
      case 'close_scanner':navigate('checkpoints','close');say('Scanner closed.','اسکینر بند ہے۔');break;
      case 'open_places':navigate('checkpoints');say('Places opened. Checkpoints are demonstration data.','جگہیں کھل گئی ہیں۔ چیک پوائنٹ نمائشی ہیں۔');break;
@@ -94,6 +94,8 @@ export function VoiceAssistantProvider({children}:{children:React.ReactNode}){
      case 'dark_theme':update({theme:'dark'});say('Dark theme.','گہرا تھیم۔');break;
      case 'light_theme':update({theme:'light'});say('Light theme.','سفید تھیم۔');break;
      case 'auto_theme':update({theme:'system'});say('System theme.','فون کا تھیم۔');break;
+     case 'toggle_theme':update({theme:s.theme==='dark'?'light':'dark'});say('Theme changed.','تھیم تبدیل ہوا۔');break;
+     case 'toggle_language':update({language:s.language==='en'?'ur':'en'});say('Language changed.','زبان تبدیل ہوئی۔');break;
      case 'fast_model':update({modelSpeed:'fast'});say('Fast processing preference selected.','تیز موڈ منتخب۔');break;
      case 'detailed_model':update({modelSpeed:'detailed'});say('Detailed preference selected.','تفصیلی موڈ منتخب۔');break;
      case 'more_detections':update({density:'more'});say('More detections preference saved.','زیادہ شناخت منتخب۔');break;
