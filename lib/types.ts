@@ -1,0 +1,56 @@
+export type Language = 'en' | 'ur';
+
+export type VisionMode = 'look' | 'reading';
+
+export type ModelSpeed = 'fast' | 'detailed';
+
+export type ThemeMode = 'system' | 'light' | 'dark';
+
+export type CameraFacing = 'front' | 'back';
+
+export type DetectionDensity = 'standard' | 'more' | 'focus';
+
+export type AppSettings = {
+  language: Language;
+  theme: ThemeMode;
+  visionMode: VisionMode;
+  modelSpeed: ModelSpeed;
+  density: DetectionDensity;
+  narrationEnabled: boolean;
+  zoom: number;
+  cameraFacing: CameraFacing;
+  onboarded: boolean;
+};
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  language: 'ur',
+  theme: 'system',
+  visionMode: 'look',
+  modelSpeed: 'fast',
+  density: 'standard',
+  narrationEnabled: true,
+  zoom: 1,
+  cameraFacing: 'back',
+  onboarded: false,
+};
+
+export type DetectedObject = {
+  label: string;
+  confidence: number;
+  bbox?: { x: number; y: number; width: number; height: number };
+};
+
+export type VoiceCommandResult = {
+  action: string;
+  rawText: string;
+  matched: boolean;
+};
+
+export type CheckpointView = {
+  code: string;
+  nameEn: string;
+  nameUr: string;
+  descriptionEn: string;
+  descriptionUr: string;
+  neighbors: string[];
+};
