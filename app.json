@@ -40,10 +40,18 @@
         {
           "cameraPermission": "Allow NazarSaathi to show your camera preview."
         }
-      ]
+      ],
+      "./plugins/withSpeechServiceQueries"
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "android": {
+      "package": "org.nazarsaathi.mobile",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     }
   }
 }

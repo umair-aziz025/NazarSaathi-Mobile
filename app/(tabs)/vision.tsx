@@ -1,178 +1,234 @@
-import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, Pressable, Image, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useIsFocused } from '@react-navigation/native';
+import { useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowLeftRight, Camera, CameraOff, CircleHelp, Eye, FlipHorizontal,
-  ScanEye, ShieldAlert, SlidersHorizontal, Sparkles, Volume2, ZoomIn, ZoomOut } from 'lucide-react-native';
+import { Camera, CameraOff, FlipHorizontal, Mic, MicOff, ScanEye, ShieldAlert, Volume2, ZoomIn, ZoomOut, BookOpenText } from 'lucide-react-native';
 import { useAppSettings, useLang } from '@/hooks/useAppSettings';
+import { useLiveVision } from '@/hooks/useLiveVision';
+import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
+import { parseVoiceCommand } from '@/lib/voiceCommands';
+import { fitDetectionBox } from '@/lib/visionGeometry';
+import { nativeVisionAvailable } from '@/lib/nativeVision';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
-import { SPACING } from '@/lib/theme';
 import { haptic } from '@/lib/haptics';
-import { logUsage } from '@/lib/supabase';
 
-export default function VisionScreen() {
- const {settings,update,announceLocalized,palette}=useAppSettings();
- const lang=useLang();
+export default function VisionScreen(){
+ const {settings,update,announceLocalized,palette,speaking,stopSpeaking}=useAppSettings();
+ const lang=useLang(),focused=useIsFocused(),params=useLocalSearchParams<{command?:string}>();
  const [permission,requestPermission]=useCameraPermissions();
- const [cameraActive,setCameraActive]=useState(false);
- const [busy,setBusy]=useState(false);
- const [photoUri,setPhotoUri]=useState<string|null>(null);
+ const [active,setActive]=useState(false),[ready,setReady]=useState(false);
+ const [dimensions,setDimensions]=useState({width:0,height:0});
+ const [mode,setMode]=useState<'look'|'reading'>(settings.visionMode);
  const camera=useRef<CameraView|null>(null);
- const {width,height}=useWindowDimensions();
- useEffect(()=>{logUsage('vision_view',lang);},[lang]);
- const start=async()=>{
-  haptic('light');
+ const {width:screenWidth,height:screenHeight}=useWindowDimensions();
+ const voice=useSpeechRecognition(lang,speaking);
+ const running=active&&focused&&!!permission?.granted;
+ const vision=useLiveVision({
+  camera,active:running,ready,facing:settings.cameraFacing,language:lang,
+  reading:mode==='reading',narration:settings.narrationEnabled,speaking,announce:announceLocalized,
+ });
+ const start=useCallback(async()=>{
   try{
-   const response=permission?.granted?permission:await requestPermission();
-   if(!response?.granted){
-    announceLocalized('Camera access is required to preview the camera. You can change permissions in device settings.','کیمرے کا منظر دیکھنے کے لیے اجازت درکار ہے۔');
+   const allowed=permission?.granted?permission:await requestPermission();
+   if(!allowed?.granted){
+    announceLocalized('Camera permission was denied. Enable it in system settings to use vision.','کیمرے کی اجازت نہیں ملی۔');
     return;
    }
-   setPhotoUri(null);setCameraActive(true);
-   announceLocalized('Camera preview started. Object recognition is not connected to a native AI model yet.','کیمرہ شروع ہو گیا ہے، لیکن اشیاء کی شناخت کا ماڈل ابھی منسلک نہیں۔');
-   logUsage('vision_start',lang);
-  }catch{
-   announceLocalized('The camera could not start. Please check permission.','کیمرہ شروع نہیں ہوا۔ براہ کرم اجازت چیک کریں۔');
+   setReady(false);setActive(true);
+   announceLocalized('Camera started. Objects are checked periodically. Results are only approximate and do not show whether a route is safe.',
+    'کیمرہ شروع ہے۔ چیزوں کا وقفے وقفے سے جائزہ لیا جا رہا ہے۔ یہ محفوظ راستے کی ضمانت نہیں۔');
+  }catch(e){announceLocalized('Unable to start the camera.','کیمرہ شروع نہیں ہو سکا۔');}
+ },[permission,requestPermission,announceLocalized]);
+ const stop=useCallback(()=>{
+  setActive(false);setReady(false);voice.stop();
+  announceLocalized('Camera stopped.','کیمرہ بند کر دیا گیا ہے۔');
+ },[announceLocalized,voice.stop]);
+ const analyze=useCallback(async(read:boolean)=>{
+  if(!running||!ready){announceLocalized('Start the camera and wait until the preview is ready.','پہلے کیمرہ شروع کریں۔');return;}
+  if(read && lang==='ur')announceLocalized('Reading currently supports printed English text, not Urdu script.','اس وقت صرف انگریزی متن کی شناخت دستیاب ہے۔');
+  await vision.takeSample(read);
+ },[running,ready,vision.takeSample,announceLocalized,lang]);
+ const flip=useCallback(()=>{
+  update({cameraFacing:settings.cameraFacing==='back'?'front':'back'});
+  setReady(false);announceLocalized('Camera switched.','کیمرہ تبدیل ہو گیا۔');
+ },[update,settings.cameraFacing,announceLocalized]);
+ const zoom=useCallback((delta:number)=>{
+  update({zoom:Math.max(1,Math.min(3,settings.zoom+delta))});
+ },[update,settings.zoom]);
+ const handleCommand=useCallback((phrase:string)=>{
+  const parsed=parseVoiceCommand(phrase,lang);
+  switch(parsed.action){
+   case 'enable_vision':case 'start_camera':void start();break;
+   case 'stop_camera':stop();break;
+   case 'flip_camera':flip();break;
+   case 'front_camera':update({cameraFacing:'front'});setReady(false);break;
+   case 'back_camera':update({cameraFacing:'back'});setReady(false);break;
+   case 'zoom_in':zoom(.5);break;
+   case 'zoom_out':zoom(-.5);break;
+   case 'reading_mode':case 'start_reading':case 'read_this':case 'take_picture_read':
+     setMode('reading');update({visionMode:'reading'});
+     if(parsed.action==='read_this'||parsed.action==='take_picture_read')void analyze(true);
+     break;
+   case 'look_mode':setMode('look');update({visionMode:'look'});break;
+   case 'next_mode':case 'previous_mode':
+     setMode(m=>m==='look'?'reading':'look');break;
+   case 'pause_descriptions':update({narrationEnabled:false});announceLocalized('Automatic descriptions paused.','مسلسل بیان بند کیا گیا۔');break;
+   case 'describe_continuously':update({narrationEnabled:true});announceLocalized('Descriptions enabled.','مسلسل بیان شروع ہوا۔');break;
+   case 'what_is_in_front':case 'capture':void analyze(false);break;
+   case 'speak_urdu':update({language:'ur'});break;
+   case 'speak_english':update({language:'en'});break;
+   case 'light_theme':update({theme:'light'});break;
+   case 'dark_theme':update({theme:'dark'});break;
+   case 'help':case 'available_functions':
+     announceLocalized('Try: start camera, capture and analyze, read this, zoom in, switch camera, speak Urdu, or stop descriptions.',
+       'کہیں: کیمرہ چلاؤ، تصویر کھینچو، یہ پڑھو، زوم بڑھاؤ، اردو بولو، یا بیان بند کرو۔');break;
+   default:announceLocalized('I did not understand that command. Say help for options.','میں یہ حکم نہیں سمجھا۔ مدد کہیں۔');
   }
- };
- const stop=()=>{haptic('light');setCameraActive(false);setPhotoUri(null);logUsage('vision_stop',lang);};
- const capture=async()=>{
-  if(!camera.current||busy||!cameraActive)return;
-  setBusy(true);haptic('medium');
-  try{
-   const photo=await camera.current.takePictureAsync({quality:.8,skipProcessing:false});
-   if(photo?.uri){
-    setPhotoUri(photo.uri);
-    announceLocalized('Photo captured. Object analysis is not yet available in this mobile prototype.','تصویر لے لی گئی۔ اس موبائل نمونے میں اشیاء کی شناخت ابھی دستیاب نہیں۔');
-    logUsage('vision_capture',lang);
-   }
-  }catch{announceLocalized('Unable to capture the photo.','تصویر نہیں لی جا سکی۔');}
-  finally{setBusy(false);}
- };
- const flip=()=>{
-  haptic('light');const facing=settings.cameraFacing==='back'?'front':'back';
-  update({cameraFacing:facing});
-  announceLocalized(facing==='front'?'Front camera selected.':'Rear camera selected.',facing==='front'?'سامنے والا کیمرہ منتخب ہوا۔':'پیچھے والا کیمرہ منتخب ہوا۔');
- };
- const zoom=(delta:number)=>{
-  const next=Math.min(3,Math.max(1,settings.zoom+delta));
-  update({zoom:next});
-  announceLocalized('Camera zoom adjusted.','کیمرے کا زوم تبدیل کر دیا گیا۔');
- };
- const darkCamera='#0B1923';
+ },[lang,start,stop,flip,zoom,update,analyze,announceLocalized]);
+ const lastVoice=useRef('');
+ useEffect(()=>{
+  const heard=voice.transcript;
+  if(!heard||heard===lastVoice.current)return;
+  lastVoice.current=heard;handleCommand(heard);
+ },[voice.transcript,handleCommand]);
+ const incoming=useRef('');
+ useEffect(()=>{
+  const c=typeof params.command==='string'?params.command:'';
+  if(!c||c===incoming.current)return;
+  incoming.current=c;
+  if(c==='stop'){stop();return;}
+  if(c==='read'||c==='reading'){setMode('reading');update({visionMode:'reading'});}
+  else {setMode('look');update({visionMode:'look'});}
+  void start();
+ },[params.command,start,stop,update]);
+ useEffect(()=>{if(!focused){voice.stop();}},[focused,voice.stop]);
+ // A single spoken instruction from the Voice tab can launch camera + OCR.
+ const handledAction=useRef('');
+ useEffect(()=>{
+  const cmd=typeof params.command==='string'?params.command:'';
+  if(!cmd||handledAction.current===cmd||!ready||!running)return;
+  if(cmd==='read'||cmd==='analyze'){
+    handledAction.current=cmd;
+    const timer=setTimeout(()=>{void vision.takeSample(cmd==='read');},1100);
+    return ()=>clearTimeout(timer);
+  }
+ },[params.command,ready,running,vision.takeSample]);
+ const boxes=vision.frame&&dimensions.width>0?vision.frame.objects
+  .filter(o=>o.confidence>=.4||!o.hasClass)
+  .map((o,i)=>({key:(o.id>=0?String(o.id):String(i)),label:o.label,
+   conf:o.confidence,position:fitDetectionBox(o,vision.frame!,dimensions,settings.cameraFacing==='front')}))
+  .filter(x=>x.position!==null):[];
  return <SafeAreaView edges={['top']} style={{flex:1,backgroundColor:palette.background}}>
-  <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.page}>
-   <View style={styles.titleRow}>
+  <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
+   <View style={styles.head}>
     <View style={{flex:1}}>
-      <Text style={[styles.kicker,{color:palette.primary}]}>01 / CAMERA STUDIO</Text>
-      <Text style={[styles.title,{color:palette.text}]}>{lang==='ur'?'لائیو ویژن':'Vision studio'}</Text>
-      <Text style={[styles.subtitle,{color:palette.textSecondary}]}>{lang==='ur'?'آپ کا منظر، آپ کے کنٹرول میں':'Your world, through the lens.'}</Text>
+     <Text style={[styles.kicker,{color:palette.primary}]}>01 / NATIVE CAMERA</Text>
+     <Text style={[styles.heading,{color:palette.text}]}>{lang==='ur'?'لائیو ویژن':'Vision studio'}</Text>
+     <Text style={{color:palette.textSecondary,fontSize:13}}>On-device, sampled scene recognition · Android</Text>
     </View>
-    <Pressable accessibilityRole="button" accessibilityLabel={lang==='ur'?'بیان آن یا آف':'Toggle spoken feedback'}
-     onPress={()=>{
-      update({narrationEnabled:!settings.narrationEnabled});
-      announceLocalized(settings.narrationEnabled?'Spoken feedback paused.':'Spoken feedback enabled.',
-       settings.narrationEnabled?'آواز بند کر دی گئی۔':'آواز شروع ہو گئی۔');
-     }}
-     style={[styles.audioToggle,{backgroundColor:palette.primarySoft,borderColor:palette.border}]}>
-     <Volume2 color={palette.primary} size={21}/><Text style={[styles.audioText,{color:palette.primary}]}>{settings.narrationEnabled?'ON':'OFF'}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={voice.listening?'Stop voice commands':'Enable voice commands'}
+     onPress={()=>{if(voice.listening)voice.stop();else void voice.start();}}
+     style={[styles.mic,{backgroundColor:palette.primarySoft,borderColor:palette.border}]}>
+     {voice.listening?<Mic color={palette.primary} size={23}/>:<MicOff color={palette.primary} size={23}/>}
     </Pressable>
    </View>
-
-   <View style={[styles.cameraStage,{height:Math.min(width<400?440:490,Math.max(300,height*.51)),backgroundColor:darkCamera}]}>
-    {cameraActive&&permission?.granted?(
-      <CameraView ref={camera} style={StyleSheet.absoluteFillObject} facing={settings.cameraFacing}
-        zoom={Math.min(1,Math.max(0,(settings.zoom-1)/2))} />
-    ):photoUri?(
-      <Image source={{uri:photoUri}} style={StyleSheet.absoluteFillObject} resizeMode="cover"/>
-    ):(
-      <LinearGradient colors={['#152E38','#081926','#101528']} style={styles.emptyCamera}>
-       <View style={styles.emptyRings}><ScanEye color="#8AF4D2" size={78} strokeWidth={1.1}/></View>
-       <Text style={styles.emptyTitle}>{lang==='ur'?'دیکھنے کے لیے تیار':'Ready when you are.'}</Text>
-       <Text style={styles.emptyCaption}>{lang==='ur'?'شروع کرنے کے لیے کیمرہ کھولیں':'Open the camera to see a live preview.'}</Text>
-      </LinearGradient>
-    )}
-    <View pointerEvents="none" style={[styles.frameCorner,styles.cTL]}/>
-    <View pointerEvents="none" style={[styles.frameCorner,styles.cTR]}/>
-    <View pointerEvents="none" style={[styles.frameCorner,styles.cBL]}/>
-    <View pointerEvents="none" style={[styles.frameCorner,styles.cBR]}/>
-    <View style={styles.liveBadge}>
-      <View style={[styles.dot,{backgroundColor:cameraActive?'#A2F6D0':'#9CAEB4'}]}/>
-      <Text style={styles.liveLabel}>{cameraActive?'CAMERA LIVE':'CAMERA STANDBY'}</Text>
-    </View>
-    <View style={styles.cameraHUD}><ScanEye size={16} color="#A1EED7"/>
-      <Text style={styles.hudText}>{lang==='ur'?'شناخت کے لیے AI ماڈل درکار':'AI DETECTOR NOT CONNECTED'}</Text>
-    </View>
+   <View style={styles.modes}>
+    {(['look','reading'] as const).map(m=><Pressable key={m} accessibilityRole="tab" accessibilityState={{selected:mode===m}}
+     onPress={()=>{setMode(m);update({visionMode:m});}} style={[styles.mode,
+      {backgroundColor:mode===m?palette.primary:palette.surface,borderColor:mode===m?palette.primary:palette.border}]}>
+     {m==='look'?<ScanEye color={mode===m?'#FFFFFF':palette.text} size={18}/>:<BookOpenText color={mode===m?'#FFFFFF':palette.text} size={18}/>}
+     <Text style={{color:mode===m?'#FFFFFF':palette.text,fontFamily:'Jakarta-Bold',fontSize:13}}>{m==='look'?'Detect':'Read text'}</Text>
+    </Pressable>)}
    </View>
-
-   <View style={styles.toolRow}>
-    <Tool icon={<FlipHorizontal color={palette.primary} size={22}/>} label={lang==='ur'?'پلٹیں':'Flip'} palette={palette} onPress={flip}/>
-    <Tool icon={<ZoomOut color={palette.primary} size={22}/>} label={lang==='ur'?'زوم کم':'Zoom −'} palette={palette} onPress={()=>zoom(-.5)} disabled={settings.zoom<=1}/>
-    <Tool icon={<ZoomIn color={palette.primary} size={22}/>} label={lang==='ur'?'زوم زیادہ':'Zoom +'} palette={palette} onPress={()=>zoom(.5)} disabled={settings.zoom>=3}/>
+   <View style={[styles.stage,{height:Math.min(screenWidth<410?470:540,Math.max(300,screenHeight*.55))}]}
+    onLayout={e=>{const {width,height}=e.nativeEvent.layout;setDimensions({width,height});}}>
+    {running?<CameraView ref={camera} style={StyleSheet.absoluteFillObject}
+      facing={settings.cameraFacing} zoom={Math.min(1,Math.max(0,(settings.zoom-1)/2))}
+      onCameraReady={()=>setReady(true)} />:
+      <LinearGradient colors={['#173B42','#101D2F','#0C1524']} style={styles.empty}>
+        <ScanEye color="#A2F3D0" size={75} strokeWidth={1.2}/>
+        <Text style={styles.emptyTitle}>Your eyes, reimagined.</Text>
+        <Text style={styles.emptyBody}>Start the camera to identify broad object categories.</Text>
+      </LinearGradient>}
+    {running&&mode==='look'&&boxes.map(b=>b.position&&<View key={b.key} pointerEvents="none"
+      style={[styles.box,{left:b.position.left,top:b.position.top,width:b.position.width,height:b.position.height}]}>
+        <Text numberOfLines={1} style={styles.boxTitle}>{b.label} {b.conf>0?Math.round(b.conf*100)+'%':''}</Text>
+      </View>)}
+    <View pointerEvents="none" style={styles.liveBadge}><View style={{width:7,height:7,borderRadius:4,backgroundColor:running&&ready?'#9BFFD7':'#AFBBC4'}}/>
+      <Text style={styles.liveText}>{running&&ready?'LIVE · '+vision.status.toUpperCase():'CAMERA STANDBY'}</Text></View>
+    <View pointerEvents="none" style={styles.bottomBadge}><Text style={styles.bottomText}>
+      {mode==='reading'?'ENGLISH TEXT READER':vision.available?'ML KIT · ON-DEVICE':'NATIVE MODEL REQUIRES ANDROID BUILD'}
+    </Text></View>
    </View>
-
-   <View style={styles.actionRow}>
-     {cameraActive?<Button palette={palette} variant="ghost" onPress={stop} style={{flex:1}} icon={<CameraOff size={18} color={palette.text}/>}>{lang==='ur'?'بند کریں':'Stop'}</Button>
-      :<Button palette={palette} size="lg" onPress={start} style={{flex:1}} icon={<Camera size={19} color={palette.primary==='#8CF4D1'?'#08382D':'#FFFFFF'}/>}>{lang==='ur'?'کیمرہ کھولیں':'Open camera'}</Button>}
-     {cameraActive?<Button palette={palette} size="md" onPress={capture} disabled={busy} style={{flex:1}} icon={<Camera size={19} color={palette.primary==='#8CF4D1'?'#08382D':'#FFFFFF'}/>}>
-        {lang==='ur'?'تصویر لیں':'Capture photo'}
-      </Button>:null}
+   <View style={styles.tools}>
+    <Tool label="Flip" onPress={flip} palette={palette}><FlipHorizontal size={21} color={palette.primary}/></Tool>
+    <Tool label="Zoom −" onPress={()=>zoom(-.5)} palette={palette}><ZoomOut size={21} color={palette.primary}/></Tool>
+    <Tool label="Zoom +" onPress={()=>zoom(.5)} palette={palette}><ZoomIn size={21} color={palette.primary}/></Tool>
    </View>
-   {photoUri?<View style={[styles.photoNote,{backgroundColor:palette.primarySoft}]}>
-    <Camera color={palette.primary} size={18}/><Text style={{color:palette.text,flex:1,fontSize:13}}>
-     {lang==='ur'?'تصویر محفوظ ہوئی۔ تصویر پر حقیقی شناخت کے لیے ماڈل درکار ہے۔':'Photo captured locally. AI identification requires a connected native model.'}
-    </Text></View>:null}
-
-   <Card palette={palette} style={{marginTop:17,padding:17}}>
-     <View style={{flexDirection:'row',gap:11,alignItems:'flex-start'}}>
-       <View style={[styles.infoIcon,{backgroundColor:palette.primarySoft}]}><ShieldAlert color={palette.primary} size={22}/></View>
-       <View style={{flex:1}}><Text style={[styles.noteTitle,{color:palette.text}]}>{lang==='ur'?'شناخت کا ماڈل ابھی دستیاب نہیں':'Vision model integration pending'}</Text>
-         <Text style={[styles.noteBody,{color:palette.textSecondary}]}>{lang==='ur'?'یہ کیمرہ کا اصلی منظر ہے، لیکن اشیاء کے نام ابھی حقیقی ماڈل سے شناخت نہیں ہو رہے۔':'This is a real camera preview. Earlier preview labels were simulated, so they have been removed rather than presented as real detections. Actual native on-device ML still needs integration and phone testing.'}</Text>
-       </View>
-     </View>
+   <View style={styles.actions}>
+    {active?<Button palette={palette} onPress={stop} variant="ghost" style={{flex:1}} icon={<CameraOff color={palette.text} size={17}/>}>Stop camera</Button>
+      :<Button palette={palette} onPress={()=>{void start();}} style={{flex:1}} icon={<Camera color="#FFFFFF" size={17}/>}>Start camera</Button>}
+    <Button palette={palette} disabled={!running||!ready||!vision.available} style={{flex:1}}
+      onPress={()=>{void analyze(mode==='reading');}} icon={<ScanEye color="#FFFFFF" size={17}/>}>
+      {mode==='reading'?'Read this':'Analyze now'}
+    </Button>
+   </View>
+   <Card palette={palette} style={{marginTop:14,padding:16}}>
+    <Text style={{color:palette.text,fontFamily:'Jakarta-Bold',fontSize:15}}>Recognition status</Text>
+    <Text accessibilityRole="text" style={{color:palette.textSecondary,fontSize:13,lineHeight:21,marginTop:6}}>
+     {vision.available?(
+       vision.error?'Detector error: '+vision.error:
+       vision.status==='detected'?'Possible object categories: '+vision.frame?.objects.filter(o=>o.hasClass).map(o=>o.label).join(', '):
+       vision.status==='no-result'?'No confidently classified category in this sample. Objects may still be present.':
+       vision.status==='scanning'?'Analyzing camera snapshot…':
+       'On-device ML Kit initialized. Sampling about every two seconds.'
+     ):'Android development build required for ML Kit and microphone recognition. Not available inside Expo Go.'}
+    </Text>
+    {mode==='reading'?<Text style={{color:palette.text,fontSize:13,lineHeight:22,marginTop:8}}>
+      {vision.lastRead||'Reading currently supports printed Latin/English text. Urdu OCR is not yet implemented.'}
+    </Text>:null}
+    <Text style={{color:palette.textMuted,marginTop:9,fontSize:11}}>Frames analyzed: {vision.samples} · {voice.listening?'Voice active':voice.error?'Voice: '+voice.error:'Voice off'} {voice.transcript?'· Heard: '+voice.transcript:''}</Text>
    </Card>
-   <View style={[styles.safety,{borderColor:palette.border}]}><ShieldAlert color={palette.warning} size={16}/>
-     <Text style={{color:palette.textSecondary,flex:1,fontSize:11,lineHeight:17}}>
-     {lang==='ur'?'اسے محفوظ راستہ تلاش کرنے یا خطرات سے بچنے کے لیے استعمال نہ کریں۔':'Not suitable for avoiding hazards, detecting safe walking routes, or crossing roads.'}</Text></View>
-   <View style={{height:105}}/>
+   <View style={[styles.warning,{borderColor:palette.border}]}>
+     <ShieldAlert color={palette.warning} size={18}/>
+     <Text style={{color:palette.textSecondary,fontSize:11,lineHeight:18,flex:1}}>
+       This prototype does not identify safe paths, road crossings, vehicle movement, curbs or all obstacles. Never use it as a walking or road-safety aid.
+     </Text>
+   </View>
+   <View style={{height:112}}/>
   </ScrollView>
  </SafeAreaView>;
 }
-function Tool({icon,label,palette,onPress,disabled}:{icon:React.ReactNode;label:string;palette:any;onPress:()=>void;disabled?:boolean}){
-return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled:!!disabled}} disabled={disabled} onPress={()=>{haptic('light');onPress();}}
-  style={({pressed})=>[styles.tool,{backgroundColor:palette.surface,borderColor:palette.border,opacity:disabled?.42:pressed?.8:1}]}>
-  {icon}<Text style={{fontSize:12,fontFamily:'Jakarta-Bold',color:palette.text,marginTop:7}}>{label}</Text>
-</Pressable>;
+function Tool({label,onPress,palette,children}:{label:string;onPress:()=>void;palette:any;children:React.ReactNode}){
+ return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={()=>{haptic('light');onPress();}}
+  style={[styles.tool,{borderColor:palette.border,backgroundColor:palette.surface}]}>
+  {children}<Text style={{color:palette.text,fontSize:12,fontFamily:'Jakarta-Bold',marginTop:6}}>{label}</Text>
+ </Pressable>;
 }
 const styles=StyleSheet.create({
- page:{paddingHorizontal:18,paddingTop:12,paddingBottom:20,maxWidth:720,width:'100%',alignSelf:'center'},
- titleRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:19,gap:9},
- kicker:{fontFamily:'Jakarta-Bold',fontSize:10,letterSpacing:1.5},
- title:{fontFamily:'Jakarta-ExtraBold',fontSize:29,lineHeight:38,letterSpacing:-1,marginTop:6},
- subtitle:{fontFamily:'Jakarta-Regular',fontSize:13,lineHeight:20,marginTop:3},
- audioToggle:{flexDirection:'row',gap:6,alignItems:'center',justifyContent:'center',borderRadius:16,borderWidth:1,paddingHorizontal:12,minHeight:47},
- audioText:{fontFamily:'Jakarta-Bold',fontSize:10},
- cameraStage:{position:'relative',overflow:'hidden',borderRadius:27,borderWidth:1,borderColor:'#375B60',justifyContent:'center'},
- emptyCamera:{flex:1,alignItems:'center',justifyContent:'center',padding:28},
- emptyRings:{width:166,height:166,borderRadius:90,borderWidth:1,borderColor:'rgba(145,244,213,.4)',alignItems:'center',justifyContent:'center',backgroundColor:'rgba(39,139,128,.14)',marginBottom:21},
- emptyTitle:{fontFamily:'Jakarta-ExtraBold',fontSize:21,color:'#F2FFFB'},
- emptyCaption:{fontFamily:'Jakarta-Regular',color:'#A5C7CD',fontSize:12,textAlign:'center',marginTop:8,lineHeight:19},
- frameCorner:{position:'absolute',width:22,height:22,borderColor:'#89F1D0',borderStyle:'solid'},
- cTL:{top:20,left:18,borderTopWidth:2,borderLeftWidth:2},cTR:{top:20,right:18,borderTopWidth:2,borderRightWidth:2},
- cBL:{bottom:23,left:18,borderBottomWidth:2,borderLeftWidth:2},cBR:{bottom:23,right:18,borderBottomWidth:2,borderRightWidth:2},
- liveBadge:{position:'absolute',top:21,left:48,paddingVertical:6,paddingHorizontal:9,borderRadius:25,backgroundColor:'rgba(3,23,28,.71)',flexDirection:'row',gap:7,alignItems:'center'},
- dot:{height:7,width:7,borderRadius:4},
- liveLabel:{fontFamily:'Jakarta-Bold',color:'#F3FCF9',fontSize:9,letterSpacing:1},
- cameraHUD:{position:'absolute',bottom:28,left:26,right:26,flexDirection:'row',gap:8,alignItems:'center',padding:13,borderRadius:13,backgroundColor:'rgba(3,22,30,.76)'},
- hudText:{fontFamily:'Jakarta-Bold',fontSize:10,letterSpacing:.8,color:'#B8EEDA',flex:1},
- toolRow:{flexDirection:'row',gap:10,marginTop:12},
- tool:{flex:1,borderRadius:17,borderWidth:1,minHeight:81,alignItems:'center',justifyContent:'center',paddingVertical:12},
- actionRow:{flexDirection:'row',gap:9,marginTop:12},
- photoNote:{flexDirection:'row',alignItems:'flex-start',gap:8,borderRadius:12,padding:12,marginTop:10},
- infoIcon:{height:45,width:45,borderRadius:14,alignItems:'center',justifyContent:'center'},
- noteTitle:{fontFamily:'Jakarta-Bold',fontSize:15,lineHeight:22},
- noteBody:{fontSize:12,lineHeight:19,marginTop:7},
- safety:{borderTopWidth:1,flexDirection:'row',gap:9,alignItems:'flex-start',paddingTop:16,marginTop:19}
+ page:{paddingHorizontal:17,paddingTop:12,paddingBottom:20,maxWidth:760,alignSelf:'center',width:'100%'},
+ head:{flexDirection:'row',alignItems:'center',gap:10,marginBottom:17},
+ kicker:{fontSize:10,fontFamily:'Jakarta-Bold',letterSpacing:1.5},
+ heading:{fontSize:29,fontFamily:'Jakarta-ExtraBold',marginTop:4},
+ mic:{width:49,height:49,justifyContent:'center',alignItems:'center',borderRadius:16,borderWidth:1},
+ modes:{flexDirection:'row',gap:9,marginBottom:12},
+ mode:{flex:1,flexDirection:'row',justifyContent:'center',alignItems:'center',gap:8,borderWidth:1,borderRadius:14,minHeight:49},
+ stage:{position:'relative',width:'100%',borderRadius:25,overflow:'hidden',backgroundColor:'#081923',borderWidth:1,borderColor:'#28575D'},
+ empty:{flex:1,justifyContent:'center',alignItems:'center',padding:30},
+ emptyTitle:{color:'#F2FFFA',fontSize:19,fontFamily:'Jakarta-Bold',marginTop:15},
+ emptyBody:{color:'#B7D1D4',textAlign:'center',fontSize:12,lineHeight:20,marginTop:8},
+ liveBadge:{position:'absolute',top:16,left:16,flexDirection:'row',alignItems:'center',gap:7,padding:10,backgroundColor:'rgba(4,26,33,.78)',borderRadius:10},
+ liveText:{color:'#FFFFFF',fontFamily:'Jakarta-Bold',fontSize:10},
+ bottomBadge:{position:'absolute',bottom:14,left:14,right:14,padding:11,borderRadius:11,backgroundColor:'rgba(4,24,31,.8)'},
+ bottomText:{color:'#B9F9E1',fontSize:10,fontFamily:'Jakarta-Bold',letterSpacing:.65},
+ box:{position:'absolute',borderWidth:2,borderColor:'#89FFD5',borderRadius:5,overflow:'hidden'},
+ boxTitle:{alignSelf:'flex-start',backgroundColor:'#0C4A42',color:'#FFFFFF',fontSize:11,fontWeight:'700',paddingHorizontal:5,paddingVertical:3,maxWidth:'100%'},
+ tools:{flexDirection:'row',gap:9,marginTop:12},
+ tool:{flex:1,borderRadius:15,borderWidth:1,alignItems:'center',padding:12,minHeight:78},
+ actions:{flexDirection:'row',gap:9,marginTop:12},
+ warning:{flexDirection:'row',gap:10,borderTopWidth:1,paddingTop:15,marginTop:16}
 });

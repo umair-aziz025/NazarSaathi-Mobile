@@ -109,7 +109,7 @@ export default function HomeScreen() {
    <View style={[styles.safety,{borderColor:palette.border}]}>
     <ShieldCheck size={19} color={palette.primary}/>
     <Text style={[styles.safetyText,{color:palette.textSecondary}]}>
-     {lang==='ur'?'ابتدائی نمونہ: محفوظ راستہ یا رکاوٹوں کی ضمانت نہیں دیتا۔':'Research prototype · Not a mobility or obstacle-safety device. Native recognition is not connected yet.'}
+     {lang==='ur'?'ابتدائی نمونہ: محفوظ راستہ یا رکاوٹوں کی ضمانت نہیں دیتا۔':'Research prototype · Android ML Kit detects broad categories using sampled frames. Not a mobility or obstacle-safety device.'}
     </Text>
    </View>
    <View style={{height:120}}/>

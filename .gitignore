@@ -33,3 +33,7 @@ yarn-error.*
 
 # typescript
 *.tsbuildinfo
+
+# Generated native builds (Expo CNG)
+/android/
+/ios/

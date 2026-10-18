@@ -1,110 +1,109 @@
 # NazarSaathi Mobile
 
-**A bilingual, accessibility-first mobile companion — designed for a voice-first experience.**
+An accessibility-first bilingual research prototype for Android built with Expo SDK 57, React Native, TypeScript, and local Android ML Kit integration.
 
-NazarSaathi Mobile is an independent **React Native / Expo** research prototype for exploring camera-assisted interaction, spoken feedback, and accessible mobile design in **English and Urdu**. It prioritizes large touch targets, clear spoken status, readable contrast, and controls that work with screen readers.
+> **Safety:** NazarSaathi is **not** a mobility aid. It cannot establish that a path, crossing, step, vehicle lane, or route is safe. Classifier labels are coarse, may be wrong, and will miss objects. Do not rely on it when walking on roads.
 
-> **Development status:** This is a research prototype, not a certified mobility aid. Real on-device object detection, native speech-to-text, and OCR still need to be integrated and tested. Do **not** use this app to decide whether a route, crossing, or obstacle is safe.
+## Implementation status
 
-## App experience
+| Feature | Status |
+| --- | --- |
+| Accessible mobile UI and bilingual labels | Implemented |
+| Camera preview, switching and zoom | Implemented with Expo Camera |
+| On-device ML Kit object detection | **Android native module implemented**; hardware validation pending |
+| Continuous scene updates | Repeated **camera snapshots ~1 every 2 seconds**, not video-frame-rate detection |
+| Bounding boxes | Crop/mirror mapping from the captured image to camera preview; physical alignment unverified |
+| Automatic descriptions | Only classified object categories, with changes and occasional recaps |
+| English printed-text OCR | Android ML Kit Latin-script text recognizer implemented |
+| Urdu printed-text OCR | **Not implemented** |
+| Android voice input | Android SpeechRecognizer integrated with microphone permission handling |
+| English/Urdu command parsing | Implemented; service availability and recognition quality depend on phone |
+| iOS native detection and microphone input | **Not implemented**; typed commands and UI remain accessible |
+| Checkpoints | Fictional examples only, **not** verified navigation |
 
-| Area | Available now | Still to implement |
-| --- | --- | --- |
-| **Home & onboarding** | Modern responsive UI, bilingual copy and guided introduction | User testing with blind and low-vision participants |
-| **Vision studio** | Camera permissions, live camera preview, front/rear switching, zoom and actual photo capture | Real ML inference, detections, bounding boxes and OCR |
-| **Voice companion** | English/Urdu text-to-speech (subject to installed voices), command parsing, typed command fallback | Reliable native microphone speech recognition, hands-free interaction and wake-word handling |
-| **Checkpoints** | Fictional checkpoint demo with descriptions | Verified real-world mapping and navigation (not suitable for safety-critical guidance) |
-| **Settings** | Language, light/dark/system theme, and stored interface preferences | Voice-driven access to every setting on supported devices |
+The original synthetic detection demo was removed. The Android native module uses actual captured camera images and does **not** invent class labels. Google ML Kit's bundled generic classifier recognizes broad classes like food, plants, and household items. It is **not YOLO/COCO** and is not a pedestrian hazard detector.
 
-**Important:** An earlier scene-analyzer implementation generated example object names without processing camera images. Those outputs have been removed. The current native app must **not** claim to recognize objects until a real vision model is connected.
+## Android setup
 
-## Technology
-
-- Expo and Expo Router
-- React Native with TypeScript
-- Expo Camera for preview and image capture
-- Expo Speech for speech output
-- AsyncStorage for persisted preferences
-- Supabase for prototype checkpoint data and usage logging
-- Lucide icons, custom components, and responsive light/dark styling
-
-## Get started
-
-**Prerequisites:** Node.js 22+, npm, and a supported Android/iOS development setup or compatible Expo Go environment.
-
-1. Clone the repository:
-
-   ```bash
-   git clone https://github.com/umair-aziz025/NazarSaathi-Mobile.git
-   cd NazarSaathi-Mobile
-   ```
-
-2. Install dependencies:
-
-   ```bash
-   npm ci
-   ```
-
-3. Configure Supabase (required by the current `lib/supabase.ts` client). Create a local `.env` file containing your own project values:
-
-   ```dotenv
-   EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-   EXPO_PUBLIC_SUPABASE_ANON_KEY=your-project-publishable-or-anon-key
-   ```
-
-   Use the public/anon key **only**, never the Supabase service-role secret. The local `.env` file is ignored by Git. If your Supabase tables are not configured, checkpoint fetching and usage logging may not function.
-
-4. Launch the development server:
-
-   ```bash
-   npm run dev
-   ```
-
-   Follow Expo's terminal instructions to open the app on a supported device, emulator, or simulator. Native capabilities and speech voices can differ between devices and operating systems.
-
-## Checks and builds
+**Requirements:** Node.js 22.13+, npm, Android Studio and an Android phone (recommended). Generated `android/` and `ios/` projects are intentionally gitignored; the native Android code lives in `modules/nazarsaathi-vision/`.
 
 ```bash
+git clone https://github.com/umair-aziz025/NazarSaathi-Mobile.git
+cd NazarSaathi-Mobile
+npm ci
 npm run typecheck
-npm run build:web
+npx expo prebuild --platform android
+npx expo run:android --device
 ```
 
-The first command checks TypeScript. The second exports a web preview; it does **not** create an Android APK or iOS IPA. A native installable build needs a configured Android/iOS or Expo EAS build environment and physical-device validation.
+You must generate a **native development build**. **Expo Go will not load** the custom on-device ML Kit and Android speech modules. Initial compilation may need downloads from Google's Maven repositories. An Android phone must have a functioning Android speech-recognition service for voice input.
 
-## Project structure
+For an installable APK, `eas.json` includes an internal preview profile (requires Expo/EAS account and build setup):
+
+```bash
+npx eas-cli build --platform android --profile preview
+```
+
+### Configure data
+
+Create a local `.env` (not checked into Git) with your public Supabase values:
+
+```dotenv
+EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=your-public-anon-key
+```
+
+Do not place a Supabase service-role secret or other private API keys in mobile code.
+
+## Voice use
+
+In the **Vision** screen, grant camera permission, start the camera, then tap the microphone and grant audio access. Commands include:
+
+- “Start camera”, “Stop camera”, “What is in front of me?”
+- “Capture and analyze”, “Read this”, “Reading mode”, “Look mode”
+- “Front camera”, “Back camera”, “Zoom in”, “Zoom out”
+- “Describe continuously”, “Pause descriptions”
+- “Speak Urdu”, “Speak English”, and common Urdu equivalents
+
+The **Voice** screen supports native Android microphone recognition in a development build and a typed-command fallback. Speech output uses installed device voices; Urdu speech availability varies by device.
+
+## How detection works
+
+`CameraView` renders the live preview. While Vision mode is active, `useLiveVision` periodically captures a real image, passes its file URI to `modules/nazarsaathi-vision`, and uses ML Kit to return object boxes, labels and tracking IDs. Temporary snapshots are cleaned from app cache.
+
+`lib/visionGeometry.ts` maps image coordinates into the preview using aspect-fill crop and horizontal mirroring for the front camera. This must be tested on portrait/landscape phones: hardware camera processing, image rotation and preview implementations differ.
+
+Narration describes **possible categories** when labels change and gives occasional recaps. No prediction is treated as proof that space is empty or safe. Press *Read text* to run the Latin-script recognizer on the next sampled image.
+
+The system is **sampled continuous analysis**, rather than 20–30 FPS video tracking; moving rapidly can miss objects between samples.
+
+## Project organization
 
 ```text
-app/
-  (tabs)/
-    index.tsx         Home and feature launch
-    vision.tsx        Live camera preview and photo capture
-    voice.tsx         Voice UI and typed commands
-    checkpoints.tsx   Fictional checkpoint demonstration
-    settings.tsx      Appearance and language settings
-  onboarding.tsx      Bilingual welcome flow
-components/           Shared UI and animated vision mark
-hooks/                App settings, camera integration boundary, speech
-lib/                  Theme, translations, command parser, data access
-assets/               Application icons and splash images
-scripts/              Brand asset generation
-supabase/             Database migration
+app/(tabs)/vision.tsx            Camera UI, overlays and commands
+app/(tabs)/voice.tsx             Spoken and typed command interface
+hooks/useLiveVision.ts           Camera capture + native inference + narration
+hooks/useSpeechRecognition.ts    Android/web speech recognition session controller
+lib/nativeVision.ts              Optional native bridge, microphone permission
+lib/visionGeometry.ts            Aspect fill / mirroring / narration policy
+lib/voiceCommands.ts             English/Urdu intent parser
+modules/nazarsaathi-vision/      Android ML Kit + SpeechRecognizer Expo module
+plugins/withSpeechServiceQueries.js Android speech-service visibility
+app.json                         Expo permissions and Android package name
 ```
 
-## Accessibility principles
+## Testing and next steps
 
-- **Nonvisual first:** make critical actions accessible with spoken prompts, screen-reader labels, and tactile-friendly control sizes.
-- **User control:** request camera/microphone permissions explicitly; provide a clear way to stop camera and speech output.
-- **Bilingual behavior:** distinguish the language of spoken output from the language-recognition capabilities actually available on a device.
-- **No fabricated detections:** if a model is not ready, show and speak an accurate status rather than invented object names.
-- **Safety:** never interpret an unidentified scene as a clear or safe path.
+1. Run `npm run typecheck` locally; validate a full `expo run:android` native build. Builds have **not** yet been verified through this chat environment.
+2. Test rear/front-camera boxes on several phones and across rotations; compare boxes with captured photographs.
+3. Benchmark real capture latency and model accuracy on a low-end Android device; optimize before claiming real-time navigation.
+4. Add a properly trained custom detector for more detailed object classes, with curated evaluation sets and checks against false alarms.
+5. Add **Urdu OCR**, iOS native vision, and native voice support where validated.
+6. Test TalkBack, VoiceOver, interruption, command confirmation, permissions and user comprehension with visually impaired participants.
 
-## Next milestones
+## Web
 
-1. Integrate and benchmark a real optimized **on-device object detector** (including low-end Android testing and measured accuracy/latency).
-2. Implement native English/Urdu **speech recognition** and reliable interruption, confirmation, and repeat controls.
-3. Add real **OCR** for printed English and Urdu text.
-4. Conduct TalkBack/VoiceOver, contrast, performance, and usability tests with blind and low-vision participants.
+The separate browser prototype is at [NazarSaathi](https://github.com/umair-aziz025/NazarSaathi). It uses browser-side models and is not the same runtime as this Android application.
 
 ---
-
-**NazarSaathi Mobile** — built to make technology more accessible, one interaction at a time.
+NazarSaathi is a research project. Performance, detection accuracy, and accessibility have to be validated on real devices before any public safety-related use.

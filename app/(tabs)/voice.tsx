@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import { useIsFocused } from '@react-navigation/native';
 import {
   Mic,
   MicOff,
@@ -49,10 +50,12 @@ export default function VoiceScreen() {
   } = useAppSettings();
   const lang = useLang();
   const router = useRouter();
+  const focused = useIsFocused();
   const [typed, setTyped] = useState('');
-  const sr = useSpeechRecognition(lang);
+  const sr = useSpeechRecognition(lang, speaking);
   const [history, setHistory] = useState<LogEntry[]>([]);
   const [showCommands, setShowCommands] = useState(false);
+  useEffect(() => { if (!focused) sr.stop(); }, [focused, sr.stop]);
   const pulse = useRef(new Animated.Value(0)).current;
   const settingsRef = useRef<AppSettings>(settings);
   settingsRef.current = settings;
@@ -159,19 +162,24 @@ export default function VoiceScreen() {
           break;
         case 'reading_mode':
         case 'start_reading':
-          update({ visionMode: 'reading' });
-          confirm(t('readingModeActive', 'en'), t('readingModeActive', 'ur'));
+          update({visionMode:'reading'});
+          router.push('/vision?command=reading');
+          confirm('Reading mode selected.','پڑھنے کا موڈ شروع ہوا۔');
           break;
         case 'look_mode':
-          update({ visionMode: 'look' });
-          confirm(t('lookModeActive', 'en'), t('lookModeActive', 'ur'));
+          update({visionMode:'look'});
+          router.push('/vision?command=vision');
+          confirm('Vision mode selected.','ویژن موڈ شروع ہوا۔');
           break;
         case 'capture':
+          router.push('/vision?command=analyze');
+          confirm('Opening camera analysis.','کیمرے کی شناخت کھل رہی ہے۔');
+          break;
         case 'take_picture_read':
         case 'read_this':
-          router.push('/vision');
-          confirm('Opening the camera. Tap Capture to take a real photo. Automatic object reading is not connected yet.',
-            'کیمرہ کھول رہا ہوں۔ حقیقی شناخت ابھی منسلک نہیں۔');
+          update({visionMode:'reading'});
+          router.push('/vision?command=read');
+          confirm('Opening reading mode. Point the camera at printed English text.','متن پڑھنے کا موڈ کھل رہا ہے۔');
           break;
         case 'available_functions':
           speak(
@@ -195,11 +203,13 @@ export default function VoiceScreen() {
           );
           break;
         case 'what_is_in_front':
-          speak(
-            lang === 'ur'
-              ? 'سامنے دیکھنے کے لیے ویژن ٹیب کھولیں اور کیمرہ چلائیں۔'
-              : 'Open the Vision tab and start the camera to see what is in front.'
-          );
+        case 'enable_vision':
+        case 'start_camera':
+          router.push('/vision?command=analyze');
+          confirm('Opening live vision. Possible object categories will be narrated.','ویژن کھل رہا ہے۔ پہچانی گئی چیزوں کا بیان ہو گا۔');
+          break;
+        case 'stop_camera':
+          router.push('/vision?command=stop');
           break;
         case 'unrecognized':
           confirm(t('unrecognized', 'en'), t('unrecognized', 'ur'));
@@ -231,10 +241,10 @@ export default function VoiceScreen() {
     haptic('medium');
     stopSpeaking();
     sr.clearTranscript();
-    sr.start();
+    void sr.start();
   }, [sr, stopSpeaking]);
 
-  const unsupportedOnNative = Platform.OS !== 'web' && !sr.supported;
+  const unsupportedOnNative = !sr.supported;
   const submitText = (value: string) => {
     const phrase=value.trim();if(!phrase)return;
     haptic('light');
@@ -271,7 +281,7 @@ export default function VoiceScreen() {
              {sr.listening?<Mic color="#0B463C" size={42} strokeWidth={2}/>:<MicOff color="#0B463C" size={39} strokeWidth={1.9}/>}
           </Pressable>
         </Animated.View>
-        <Text style={styles.micTitle}>{unsupportedOnNative?(lang==='ur'?'وائس ان پٹ ابھی دستیاب نہیں':'Native listening coming soon'):(sr.listening?(lang==='ur'?'سن رہا ہوں':'Listening now'):(lang==='ur'?'بولنے کے لیے ٹیپ کریں':'Tap to speak'))}</Text>
+        <Text style={styles.micTitle}>{unsupportedOnNative?(lang==='ur'?'وائس ان پٹ ابھی دستیاب نہیں':'Speech unavailable on this build'):(sr.listening?(lang==='ur'?'سن رہا ہوں':'Listening now'):(lang==='ur'?'بولنے کے لیے ٹیپ کریں':'Tap to speak'))}</Text>
         <Text style={styles.micCaption}>{unsupportedOnNative?
           (lang==='ur'?'آپ ابھی ٹائپ کر کے کمانڈ دے سکتے ہیں۔':'Voice-to-text needs a native speech recognition module. Try typed commands below.'):
           (lang==='ur'?'حکم دیں، پھر نتیجہ سنیں':'Speak a command, then hear the response.')}</Text>
@@ -281,7 +291,7 @@ export default function VoiceScreen() {
 
       {unsupportedOnNative?<View style={[styles.notice,{borderColor:palette.border,backgroundColor:palette.primarySoft}]}>
         <ShieldAlert color={palette.primary} size={20}/>
-        <Text style={[styles.noticeText,{color:palette.textSecondary}]}>{lang==='ur'?'اس موبائل ایپ میں مائیکروفون سے الفاظ کی شناخت ابھی تیار نہیں۔ نیچے لکھ کر کمانڈ دیں یا TalkBack استعمال کریں۔':'This mobile prototype does not yet have native speech-to-text. Use the command field below; spoken replies use the device TTS service.'}</Text>
+        <Text style={[styles.noticeText,{color:palette.textSecondary}]}>{lang==='ur'?'مائیکروفون کی شناخت کے لیے اینڈرائیڈ ڈیولپمنٹ بلڈ درکار ہے۔ آپ ٹائپ بھی کر سکتے ہیں۔':'Native microphone recognition needs an Android development build with a supported system speech service. Expo Go cannot load this module. Typed commands remain available.'}</Text>
       </View>:null}
       {sr.error?<View style={[styles.notice,{borderColor:palette.border,backgroundColor:palette.surface}]}>
        <ShieldAlert color={palette.warning} size={20}/><Text style={[styles.noticeText,{color:palette.textSecondary}]}>{String(sr.error)}</Text>

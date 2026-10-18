@@ -1,4 +1,4 @@
-import { Language, VoiceCommandResult } from './types';
+import type { Language, VoiceCommandResult } from './types';
 
 // Bilingual voice command parser.
 // Recognizes intents in English and Urdu (romanized + nastaliq fragments).
@@ -60,19 +60,19 @@ const RULES: Rule[] = [
   },
   {
     action: 'enable_vision',
-    patterns: ['enable vision', 'ویژن چالو', 'ویژن آن'],
+    patterns: ['enable vision', 'start vision', 'select vision', 'vision on', 'open vision', 'ویژن چالو', 'ویژن آن', 'ویژن منتخب'],
   },
   {
     action: 'start_reading',
-    patterns: ['start reading', 'پڑھنا شروع کرو', 'پڑھنا شروع'],
+    patterns: ['start reading', 'enable reading', 'select reading', 'read mode', 'پڑھنا شروع کرو', 'پڑھنا شروع'],
   },
   {
     action: 'reading_mode',
-    patterns: ['reading mode', 'شناخت والا موڈ', 'ریڈنگ موڈ'],
+    patterns: ['reading mode', 'پڑھنے والا موڈ', 'پڑھنے کا موڈ', 'ریڈنگ موڈ'],
   },
   {
     action: 'look_mode',
-    patterns: ['look and listen', 'look mode', 'دیکھو اور سنو'],
+    patterns: ['look and listen', 'look mode', 'detect objects', 'object mode', 'دیکھو اور سنو', 'شناخت والا موڈ'],
   },
   {
     action: 'next_mode',
