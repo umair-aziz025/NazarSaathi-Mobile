@@ -4,7 +4,7 @@ import { DetectedObject, DetectionDensity, Language } from '../lib/types';
 /**
  * Native detector integration boundary.
  *
- * The original Bolt prototype produced random object names based on the clock.
+ * An earlier prototype generated example object names based on the clock.
  * That is not visual recognition and is unsafe in an accessibility application.
  * Until a real on-device inference engine is attached, return no detections.
  * Never infer a safe path from an empty detection list.

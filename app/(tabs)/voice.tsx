@@ -281,7 +281,7 @@ export default function VoiceScreen() {
 
       {unsupportedOnNative?<View style={[styles.notice,{borderColor:palette.border,backgroundColor:palette.primarySoft}]}>
         <ShieldAlert color={palette.primary} size={20}/>
-        <Text style={[styles.noticeText,{color:palette.textSecondary}]}>{lang==='ur'?'اس Bolt ایپ میں موبائل مائیکروفون سے الفاظ کی شناخت ابھی تیار نہیں۔ نیچے لکھ کر کمانڈ دیں یا TalkBack استعمال کریں۔':'This Bolt prototype has no native speech-to-text integration yet. Use the command field below; spoken replies use the device TTS service.'}</Text>
+        <Text style={[styles.noticeText,{color:palette.textSecondary}]}>{lang==='ur'?'اس موبائل ایپ میں مائیکروفون سے الفاظ کی شناخت ابھی تیار نہیں۔ نیچے لکھ کر کمانڈ دیں یا TalkBack استعمال کریں۔':'This mobile prototype does not yet have native speech-to-text. Use the command field below; spoken replies use the device TTS service.'}</Text>
       </View>:null}
       {sr.error?<View style={[styles.notice,{borderColor:palette.border,backgroundColor:palette.surface}]}>
        <ShieldAlert color={palette.warning} size={20}/><Text style={[styles.noticeText,{color:palette.textSecondary}]}>{String(sr.error)}</Text>

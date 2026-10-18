@@ -129,7 +129,7 @@ export default function VisionScreen() {
      <View style={{flexDirection:'row',gap:11,alignItems:'flex-start'}}>
        <View style={[styles.infoIcon,{backgroundColor:palette.primarySoft}]}><ShieldAlert color={palette.primary} size={22}/></View>
        <View style={{flex:1}}><Text style={[styles.noteTitle,{color:palette.text}]}>{lang==='ur'?'شناخت کا ماڈل ابھی دستیاب نہیں':'Vision model integration pending'}</Text>
-         <Text style={[styles.noteBody,{color:palette.textSecondary}]}>{lang==='ur'?'یہ کیمرہ کا اصلی منظر ہے، لیکن اشیاء کے نام ابھی حقیقی ماڈل سے شناخت نہیں ہو رہے۔':'This is a real camera preview. Bolt’s original labels were simulated, so we have not shown them as genuine detection. Actual native on-device ML still needs integration and phone testing.'}</Text>
+         <Text style={[styles.noteBody,{color:palette.textSecondary}]}>{lang==='ur'?'یہ کیمرہ کا اصلی منظر ہے، لیکن اشیاء کے نام ابھی حقیقی ماڈل سے شناخت نہیں ہو رہے۔':'This is a real camera preview. Earlier preview labels were simulated, so they have been removed rather than presented as real detections. Actual native on-device ML still needs integration and phone testing.'}</Text>
        </View>
      </View>
    </Card>
