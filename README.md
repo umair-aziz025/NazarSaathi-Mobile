@@ -55,6 +55,14 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=your-public-anon-key
 
 Do not place a Supabase service-role secret or other private API keys in mobile code.
 
+## QR and barcode scanning
+
+The **Places / Checkpoints** tab now has an optional **Scan QR / barcode** button using the existing `expo-camera` `CameraView` API. Supports QR, Code 128, and EAN-13 codes. This replaces the abandoned `expo-barcode-scanner` dependency (no previous app screen imported it). The scanner requires camera permission and opens only when requested.
+
+When a scan matches a configured checkpoint code (plain `gate` or `nazarsaathi:checkpoint:gate`), the app selects the corresponding checkpoint and speaks its demo label. Other scanned values appear as text and can be spoken; scanned URLs are **never opened automatically**.
+
+**Important:** Checkpoints are fictional/demo data. A QR code is not proof of physical location, the app does not validate venue placement, and no route is verified as safe. If checkpoint data is unavailable, generic code scanning still works without matching a checkpoint.
+
 ## Voice use
 
 In the **Vision** screen, grant camera permission, start the camera, then tap the microphone and grant audio access. Commands include:

@@ -33,7 +33,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow NazarSaathi to show your camera preview."
+          "cameraPermission": "Allow NazarSaathi to show your camera preview.",
+          "barcodeScannerEnabled": true
         }
       ],
       "./plugins/withSpeechServiceQueries"

@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
+import { parseCheckpointScan } from '@/lib/checkpointScan';
 import {
   StyleSheet,
   Text,
@@ -43,6 +45,10 @@ export default function CheckpointsScreen() {
   const [checkpoints, setCheckpoints] = useState<Checkpoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeCode, setActiveCode] = useState<string | null>(null);
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scanNotice, setScanNotice] = useState<string | null>(null);
+  const lastScanAt = useRef(0);
 
   useEffect(() => {
     logUsage('checkpoints_view', lang);
@@ -59,17 +65,20 @@ export default function CheckpointsScreen() {
   );
 
   const announceCheckpoint = useCallback(
-    (code: string) => {
+    (code: string, source: 'manual' | 'qr' = 'manual') => {
       const cp = checkpointByCode(code);
       if (!cp) return;
       const neighborNames = cp.neighbors
         .map((n) => checkpointByCode(n))
         .filter(Boolean)
         .map((n) => (lang === 'ur' ? n!.name_ur : n!.name_en));
-      const phrase =
-        lang === 'ur'
-          ? `آپ ${cp.name_ur} پر ہیں۔ دستیاب راستے: ${neighborNames.join('، ')}۔`
-          : `You are at ${cp.name_en}. Paths available: ${neighborNames.join(', ')}.`;
+      const phrase = source === 'qr'
+        ? (lang === 'ur'
+            ? `کیو آر کوڈ اس نمائشی چیک پوائنٹ سے ملا: ${cp.name_ur}۔ یہ آپ کے حقیقی مقام کی تصدیق نہیں کرتا۔`
+            : `QR code matches demo checkpoint ${cp.name_en}. Your actual location is not verified.`)
+        : (lang === 'ur'
+            ? `منتخب کردہ نمائشی چیک پوائنٹ: ${cp.name_ur}۔ دکھائے گئے ملحقہ مقامات: ${neighborNames.join('، ')}۔`
+            : `Selected demo checkpoint: ${cp.name_en}. Listed adjacent checkpoints: ${neighborNames.join(', ')}.`);
       speak(phrase);
       hapticNotify(true);
       logUsage('checkpoint_detected', lang, code);
@@ -77,10 +86,62 @@ export default function CheckpointsScreen() {
     [checkpointByCode, lang, speak]
   );
 
-  const selectCheckpoint = (code: string) => {
+  const selectCheckpoint = (code: string, source: 'manual' | 'qr' = 'manual') => {
     haptic('medium');
     setActiveCode(code);
-    announceCheckpoint(code);
+    announceCheckpoint(code, source);
+  };
+
+  const toggleScanner = async () => {
+    if (scannerOpen) {
+      setScannerOpen(false);
+      return;
+    }
+    try {
+      const permission = cameraPermission?.granted
+        ? cameraPermission
+        : await requestCameraPermission();
+      if (!permission.granted) {
+        setScanNotice(lang === 'ur'
+          ? 'کیمرے کی اجازت درکار ہے۔'
+          : 'Camera permission is required to scan QR codes.');
+        return;
+      }
+      setScanNotice(null);
+      lastScanAt.current = 0;
+      setScannerOpen(true);
+    } catch {
+      setScanNotice(lang === 'ur'
+        ? 'کیمرہ نہیں کھل سکا۔'
+        : 'Camera could not be opened.');
+    }
+  };
+
+  const handleBarcodeScanned = (event: BarcodeScanningResult) => {
+    if (!scannerOpen || Date.now() - lastScanAt.current < 2000) return;
+    lastScanAt.current = Date.now();
+    setScannerOpen(false);
+    const result = parseCheckpointScan(event.data);
+    // Only a code registered in this app can select a checkpoint.
+    // A scanned URL or arbitrary barcode is never opened or used as location proof.
+    const match = result.code
+      ? checkpoints.find(cp => cp.code.toLowerCase() === result.code.toLowerCase())
+      : undefined;
+    if (match) {
+      setScanNotice(lang === 'ur'
+        ? `یہ نمائشی چیک پوائنٹ ہے: ${match.name_ur}۔ مقام کی تصدیق نہیں ہوئی۔`
+        : `Demo checkpoint: ${match.name_en}. Physical location unverified.`);
+      selectCheckpoint(match.code, 'qr');
+      logUsage('checkpoint_qr_match', lang);
+    } else {
+      setScanNotice(lang === 'ur'
+        ? `کوڈ پڑھ لیا گیا: ${result.preview}۔ یہ رجسٹرڈ چیک پوائنٹ نہیں ہے۔`
+        : `Scanned: ${result.preview}. Not a registered checkpoint.`);
+      speak(lang === 'ur'
+        ? `کوڈ پڑھ لیا گیا۔ یہ رجسٹرڈ چیک پوائنٹ نہیں ہے۔ ${result.preview}`
+        : `Code scanned. Not a registered checkpoint. ${result.preview}`);
+      logUsage('checkpoint_qr_unmatched', lang);
+    }
   };
 
   const active = activeCode ? checkpointByCode(activeCode) : null;
@@ -138,6 +199,51 @@ export default function CheckpointsScreen() {
               : 'Tap any checkpoint to hear its announcement.'}
           </Text>
         </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={scannerOpen
+            ? (lang === 'ur' ? 'اسکینر بند کریں' : 'Close QR scanner')
+            : (lang === 'ur' ? 'کیو آر یا بارکوڈ اسکین کریں' : 'Scan QR code or barcode')}
+          onPress={() => { void toggleScanner(); }}
+          style={({ pressed }) => [
+            styles.scanButton,
+            {
+              backgroundColor: palette.primary,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          <QrCode size={22} color="#FFFFFF" />
+          <Text style={styles.scanButtonLabel}>
+            {scannerOpen
+              ? (lang === 'ur' ? 'اسکینر بند کریں' : 'Close scanner')
+              : (lang === 'ur' ? 'کیو آر / بارکوڈ اسکین کریں' : 'Scan QR / barcode')}
+          </Text>
+        </Pressable>
+        {scanNotice ? (
+          <Text accessibilityRole="text"
+            style={{ color: palette.textSecondary, marginTop: SPACING.sm, fontSize: 14, lineHeight: 22 }}>
+            {scanNotice}
+          </Text>
+        ) : null}
+        {scannerOpen && cameraPermission?.granted ? (
+          <View style={[styles.scannerFrame, { borderColor: palette.primary }]}>
+            <CameraView
+              style={StyleSheet.absoluteFillObject}
+              facing="back"
+              onBarcodeScanned={handleBarcodeScanned}
+              barcodeScannerSettings={{ barcodeTypes: ['qr', 'code128', 'ean13'] }}
+            />
+            <View pointerEvents="none" style={styles.scannerMessage}>
+              <Text style={styles.scannerMessageText}>
+                {lang === 'ur'
+                  ? 'کوڈ کو کیمرے کے سامنے رکھیں۔ اسکین کے بعد یہ خود بند ہو جائے گا۔'
+                  : 'Point the camera at a QR code or barcode. The scanner closes after reading.'}
+              </Text>
+            </View>
+          </View>
+        ) : null}
 
         {loading ? (
           <View style={styles.loadingWrap}>
@@ -333,6 +439,43 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: SPACING.md,
     marginTop: SPACING.md,
+  },
+  scanButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 56,
+    borderRadius: RADIUS.md,
+    gap: SPACING.sm,
+    marginTop: SPACING.md,
+  },
+  scanButtonLabel: {
+    fontFamily: 'Jakarta-Bold',
+    color: '#FFFFFF',
+    fontSize: 15,
+  },
+  scannerFrame: {
+    height: 300,
+    borderRadius: RADIUS.lg,
+    overflow: 'hidden',
+    marginTop: SPACING.md,
+    borderWidth: 2,
+    backgroundColor: '#0A202C',
+  },
+  scannerMessage: {
+    position: 'absolute',
+    left: SPACING.md,
+    right: SPACING.md,
+    bottom: SPACING.md,
+    backgroundColor: 'rgba(6,28,35,0.83)',
+    padding: SPACING.md,
+    borderRadius: RADIUS.sm,
+  },
+  scannerMessageText: {
+    color: '#FFFFFF',
+    textAlign: 'center',
+    fontSize: 13,
+    lineHeight: 20,
   },
   loadingWrap: { paddingVertical: SPACING.xxl, alignItems: 'center' },
   grid: {
