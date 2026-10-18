@@ -52,6 +52,12 @@
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO"
       ]
+    },
+    "owner": "umair6172",
+    "extra": {
+      "eas": {
+        "projectId": "df31ddae-1e1b-4370-ab2a-b8aa46140773"
+      }
     }
   }
 }
