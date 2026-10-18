@@ -1,0 +1,14 @@
+# Keep large local native artifacts and secrets out of the cloud build.
+node_modules
+.git
+.expo
+android
+ios
+dist
+web-build
+*.apk
+*.aab
+*.keystore
+*.jks
+.env
+.env.*
