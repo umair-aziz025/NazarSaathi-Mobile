@@ -20,8 +20,10 @@ const cases=[
   ['switch to urdu','speak_urdu'],['speak urdu','speak_urdu'],['اردو بولو','speak_urdu'],
   ['switch to english','speak_english'],['انگریزی بولو','speak_english'],
   ['dark theme','dark_theme'],['light theme','light_theme'],['auto theme','auto_theme'],
+  ['switch theme','toggle_theme'],['switch language','toggle_language'],
   ['zoom in','zoom_in'],['zoom out','zoom_out'],['زوم بڑھاؤ','zoom_in'],
   ['enable auto scan','auto_scan_on'],['disable auto scan','auto_scan_off'],
+  ['turn off descriptions','pause_descriptions'],['turn on descriptions','describe_continuously'],
   ['stop listening','stop_voice_control'],['سننا بند کرو','stop_voice_control'],
   ['stop voice control','stop_voice_control'],
 ];

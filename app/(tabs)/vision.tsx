@@ -197,7 +197,7 @@ export default function VisionScreen(){
           zoom={Math.min(1,Math.max(0,(settings.zoom-1)/2))}
           animateShutter={false}
           onCameraReady={()=>{setReady(true);setCameraError('');}}
-          onMountError={e=>{setReady(false);setCameraError(e.message);}} />
+          onMountError={e=>{setReady(false);setCameraError(e.message);announceLocalized('The camera could not open. Check its permission and close other apps using the camera.','کیمرہ نہیں کھل سکا۔ کیمرے کی اجازت چیک کریں۔');}} />
       ) : null}
       <View pointerEvents="none" style={StyleSheet.absoluteFillObject}
         onLayout={e=>{const {width,height}=e.nativeEvent.layout;

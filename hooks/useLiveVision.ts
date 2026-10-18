@@ -77,14 +77,21 @@ export function useLiveVision({
         const classified = result.objects.filter(o => o.hasClass && o.confidence >= .45);
         setStatus(classified.length ? 'detected' : 'no-result');
         const signature = sceneSignature(classified), now = Date.now();
-        if (classified.length && current.current.narration && !current.current.speaking &&
-            shouldAnnounceScene(signature, lastSignature.current, now, lastSpoken.current)) {
-          lastSignature.current = signature;
-          lastSpoken.current = now;
-          const labels = Array.from(new Set(classified.map(x => x.label))).slice(0, 3);
-          current.current.announce(
-            'Possible categories: ' + labels.join(', ') + '.',
-            'ممکنہ چیزیں: ' + labels.map(x => ur[x] || x).join('، ') + '۔');
+        if (current.current.narration && !current.current.speaking) {
+          if (classified.length && shouldAnnounceScene(signature,lastSignature.current,now,lastSpoken.current)) {
+            lastSignature.current = signature;
+            lastSpoken.current = now;
+            const labels = Array.from(new Set(classified.map(x => x.label))).slice(0,3);
+            current.current.announce(
+              'Possible categories: ' + labels.join(', ') + '.',
+              'ممکنہ چیزیں: ' + labels.map(x => ur[x] || x).join('، ') + '۔');
+          } else if (!classified.length && now - lastSpoken.current > 26000) {
+            lastSignature.current = '';
+            lastSpoken.current = now;
+            current.current.announce(
+              'No object category identified confidently. The scene may still contain obstacles.',
+              'کوئی چیز اعتماد کے ساتھ شناخت نہیں ہوئی۔ سامنے رکاوٹیں پھر بھی ہو سکتی ہیں۔');
+          }
         }
       }
       setError('');

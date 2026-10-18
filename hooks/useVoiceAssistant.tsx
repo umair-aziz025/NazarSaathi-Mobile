@@ -146,7 +146,11 @@ export function VoiceAssistantProvider({children}:{children:React.ReactNode}){
    if(sr.listening)return;
    if(sr.error){
      errors.current+=1;
-     if(errors.current>=5){update({voiceControlEnabled:false});return;}
+     if(errors.current>=5){
+       update({voiceControlEnabled:false});
+       announceLocalized('Voice recognition stopped after repeated Android speech-service errors. Please check microphone permissions and your speech service in Settings.', 'آواز کی شناخت بار بار ناکام ہوئی۔ مائیک کی اجازت اور فون کی آواز کی سروس چیک کریں۔');
+       return;
+     }
    }
    const delay=sr.error?Math.min(6000,1000*errors.current):1000;
    timer.current=setTimeout(()=>{
@@ -155,7 +159,7 @@ export function VoiceAssistantProvider({children}:{children:React.ReactNode}){
        void sr.start();
    },delay);
    return clear;
- },[enabled,speaking,sr.listening,sr.resultId,sr.error,clear,sr.start,sr.stop,update]);
+ },[enabled,speaking,sr.listening,sr.resultId,sr.error,clear,sr.start,sr.stop,update,announceLocalized]);
 
  const start=useCallback(async()=>{
    const granted=Platform.OS==='android'?await requestNativeMicrophone():true;
