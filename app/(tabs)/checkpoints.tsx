@@ -94,18 +94,16 @@ export default function CheckpointsScreen() {
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
       >
+        <Text style={{fontFamily:'Jakarta-Bold',fontSize:10,letterSpacing:1.9,color:palette.primary}}>03 / PLACES</Text>
         <View style={styles.headerRow}>
-          <MapPin color={palette.accent} size={26} strokeWidth={2.2} />
-          <Text
-            style={{
-              color: palette.text,
-              ...TYPO.title,
-              fontFamily: 'Jakarta-ExtraBold',
-              marginLeft: SPACING.sm,
-            }}
-          >
-            {t('checkpointsTitle', lang)}
-          </Text>
+          <View style={{flex:1}}>
+            <Text style={{color:palette.text,fontFamily:'Jakarta-ExtraBold',fontSize:29,letterSpacing:-1}}>
+              {t('checkpointsTitle', lang)}
+            </Text>
+          </View>
+          <View style={{width:48,height:48,borderRadius:16,alignItems:'center',justifyContent:'center',backgroundColor:palette.primarySoft}}>
+            <MapPin color={palette.primary} size={23} strokeWidth={2}/>
+          </View>
         </View>
         <Text
           style={{
@@ -326,7 +324,7 @@ export default function CheckpointsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scroll: { padding: SPACING.lg, paddingBottom: SPACING.xxl },
+  scroll: { paddingHorizontal: 18, paddingTop: 15, paddingBottom: 135 },
   headerRow: { flexDirection: 'row', alignItems: 'center' },
   scanHint: {
     flexDirection: 'row',

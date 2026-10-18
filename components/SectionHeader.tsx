@@ -1,43 +1,12 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { Palette, RADIUS, SPACING, TYPO } from '../lib/theme';
 import { ReactNode } from 'react';
-
-type Props = {
-  palette: Palette;
-  title?: string;
-  children?: ReactNode;
-  icon?: ReactNode;
-  right?: ReactNode;
-};
-
-export function SectionHeader({ palette, title, children, icon, right }: Props) {
-  return (
-    <View style={styles.row}>
-      <View style={styles.titleRow}>
-        {icon ? (
-          <View style={{ marginRight: SPACING.sm }}>{icon}</View>
-        ) : null}
-        {title ? (
-          <Text style={{ color: palette.text, ...TYPO.h2 }}>{title}</Text>
-        ) : null}
-      </View>
-      {children}
-      {right}
-    </View>
-  );
+import { Text, View, StyleSheet } from 'react-native';
+import { Palette, SPACING } from '../lib/theme';
+type Props={palette:Palette;title?:string;children?:ReactNode;icon?:ReactNode;right?:ReactNode};
+export function SectionHeader({palette,title,children,icon,right}:Props){
+return <View style={styles.root}>
+ <View style={styles.label}>{icon?<View style={{marginRight:9}}>{icon}</View>:null}
+  {title?<Text style={{fontSize:18,lineHeight:26,fontFamily:'Jakarta-Bold',color:palette.text,flexShrink:1}}>{title}</Text>:null}
+ </View>{children}{right}
+</View>;
 }
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: SPACING.sm,
-    gap: SPACING.sm,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-});
+const styles=StyleSheet.create({root:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:SPACING.md,gap:8},label:{flexDirection:'row',alignItems:'center',flexShrink:1}});

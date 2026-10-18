@@ -24,7 +24,7 @@ export type AppSettings = {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   language: 'ur',
-  theme: 'system',
+  theme: 'light',
   visionMode: 'look',
   modelSpeed: 'fast',
   density: 'standard',

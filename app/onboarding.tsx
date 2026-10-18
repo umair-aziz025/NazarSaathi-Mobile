@@ -1,352 +1,104 @@
 import { useEffect } from 'react';
-import {
-  StyleSheet,
-  Text,
-  View,
-  ScrollView,
-  Platform,
-  Linking,
-  Image,
-} from 'react-native';
-import { useRouter } from 'expo-router';
+import { ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  Eye,
-  Mic,
-  ShieldCheck,
-  ArrowRight,
-  Languages,
-  Sparkles,
-} from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
+import { ArrowRight, AudioLines, Check, Globe2, Headphones, Mic2, ScanEye, ShieldCheck, Sparkles, Volume2, Waves } from 'lucide-react-native';
+import { VisionOrb } from '@/components/VisionOrb';
 import { useAppSettings, useLang } from '@/hooks/useAppSettings';
-import { Button } from '@/components/Button';
-import { SPACING, TYPO, RADIUS, Palette } from '@/lib/theme';
-import { t } from '@/lib/i18n';
+import { haptic } from '@/lib/haptics';
 import { logUsage } from '@/lib/supabase';
 
-export default function OnboardingScreen() {
-  const { settings, update, speak, palette } = useAppSettings();
-  const lang = useLang();
-  const router = useRouter();
-
-  const toggleLang = () => {
-    const next = lang === 'ur' ? 'en' : 'ur';
-    update({ language: next });
-  };
-
-  const finish = () => {
-    update({ onboarded: true });
-    logUsage('onboarding_complete', lang);
-    speak(
-      lang === 'ur'
-        ? 'آپ تیار ہیں۔ شروع کرنے کے لیے ویژن یا آواز پر ٹیپ کریں۔'
-        : 'You are all set. Tap Vision or Voice to begin.'
-    );
-    router.replace('/(tabs)');
-  };
-
-  useEffect(() => {
-    logUsage('onboarding_view', lang);
-  }, [lang]);
-
-  return (
-    <SafeAreaView
-      style={[styles.container, { backgroundColor: palette.background }]}
-      edges={['top', 'bottom']}
-    >
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.header}>
-          <View
-            style={[
-              styles.logoBadge,
-              { backgroundColor: palette.primarySoft },
-            ]}
-          >
-            <Image
-              source={require('../assets/images/splash-logo.png')}
-              style={{ width: 52, height: 52, borderRadius: 26 }}
-              resizeMode="contain"
-            />
-          </View>
-          <Text
-            style={{
-              color: palette.text,
-              ...TYPO.hero,
-              marginTop: SPACING.md,
-              fontFamily: 'Jakarta-ExtraBold',
-            }}
-          >
-            {t('appName', lang)}
-          </Text>
-          <Text
-            style={{
-              color: palette.primary,
-              ...TYPO.bodyLg,
-              marginTop: 4,
-              fontStyle: 'italic',
-            }}
-          >
-            {t('tagline', lang)}
-          </Text>
+export default function OnboardingScreen(){
+ const {update,speak,palette}=useAppSettings(),lang=useLang(),router=useRouter();
+ useEffect(()=>{logUsage('onboarding_view',lang);},[lang]);
+ const choose=(value:'en'|'ur')=>{haptic('light');update({language:value});};
+ const finish=()=>{
+  haptic('medium');update({onboarded:true});logUsage('onboarding_complete',lang);
+  speak(lang==='ur'?'نظر ساتھی میں خوش آمدید۔ کیمرہ اور آواز کا استعمال شروع کریں۔':'Welcome to NazarSaathi. Your camera and voice tools are ready to explore.');
+  router.replace('/(tabs)');
+ };
+ const features=[
+  {n:'01',Icon:ScanEye,title:lang==='ur'?'دیکھو اور سمجھو':'Explore with vision',body:lang==='ur'?'کیمرے کا منظر اور مستقبل کی شناخت کی سہولت':'Camera preview and vision tools',color:'#AAF6D8'},
+  {n:'02',Icon:AudioLines,title:lang==='ur'?'اپنی زبان میں سنیں':'Hear in your language',body:lang==='ur'?'اردو اور انگریزی میں آواز':'English and Urdu speech output',color:'#B5AFFD'},
+  {n:'03',Icon:ShieldCheck,title:lang==='ur'?'پہلے آپ کی رضا مندی':'You stay in control',body:lang==='ur'?'کیمرہ اور مائیکروفون کے لیے اجازت':'Permissions and accessible controls',color:'#F7C89B'}
+ ];
+ return <SafeAreaView edges={['top','bottom']} style={{flex:1,backgroundColor:palette.background}}>
+ <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
+   <View style={styles.top}>
+    <View style={styles.logo}><ScanEye color={palette.primary} size={27}/></View>
+    <View style={styles.steps}><View style={styles.stepActive}/><View style={styles.stepRest}/><View style={styles.stepRest}/></View>
+    <Pressable accessibilityRole="button" accessibilityLabel={lang==='ur'?'انگریزی زبان کریں':'Change to Urdu'}
+      onPress={()=>choose(lang==='ur'?'en':'ur')}
+      style={[styles.switch,{borderColor:palette.border,backgroundColor:palette.surface}]}>
+      <Globe2 color={palette.primary} size={17}/><Text style={{color:palette.text,fontFamily:'Jakarta-Bold',fontSize:12}}>{lang==='ur'?'English':'اردو'}</Text>
+    </Pressable>
+   </View>
+   <LinearGradient colors={['#113D40','#13263A','#0B1527']} style={styles.hero}>
+    <View style={styles.heroEyebrow}><Sparkles size={14} color="#A1F2D4"/><Text style={styles.heroEyebrowText}>MEET YOUR NEW COMPANION</Text></View>
+    <VisionOrb size={180}/>
+    <Text style={styles.bigTitle}>{lang==='ur'?'آپ کی دنیا۔ آپ کی آواز۔':'A world that\nspeaks to you.'}</Text>
+    <Text style={styles.bigCaption}>{lang==='ur'?'نظر ساتھی — ایک ایسا تجربہ جو رسائی اور خود مختاری کو مرکز میں رکھتا ہے۔':'Meet NazarSaathi. Thoughtfully designed to help you interact with your surroundings, on your terms.'}</Text>
+    <View style={styles.pill}><Waves color="#A8EBD9" size={15}/><Text style={styles.pillText}>BILINGUAL · ACCESSIBLE · HUMAN-CENTERED</Text></View>
+   </LinearGradient>
+   <View style={styles.section}>
+    <Text style={[styles.kicker,{color:palette.primary}]}>DESIGNED AROUND YOU</Text>
+    <Text style={[styles.title,{color:palette.text}]}>{lang==='ur'?'کیا کچھ ممکن ہے؟':'Everything begins here.'}</Text>
+    {features.map(feature=>{
+      const Icon=feature.Icon;
+      return <View key={feature.n} style={[styles.feature,{backgroundColor:palette.surface,borderColor:palette.border}]}>
+        <View style={[styles.featureIcon,{backgroundColor:'#112C38'}]}><Icon color={feature.color} size={23}/></View>
+        <View style={{flex:1,minWidth:0}}>
+          <Text style={[styles.featureTitle,{color:palette.text}]}>{feature.title}</Text>
+          <Text style={[styles.featureBody,{color:palette.textSecondary}]}>{feature.body}</Text>
         </View>
-
-        <View
-          style={[
-            styles.langSwitch,
-            {
-              backgroundColor: palette.surface,
-              borderColor: palette.border,
-            },
-          ]}
-        >
-          <Languages color={palette.textSecondary} size={20} strokeWidth={2} />
-          <Text style={{ color: palette.textSecondary, ...TYPO.body }}>
-            {lang === 'ur' ? t('urdu', lang) : t('english', lang)}
-          </Text>
-          <Button
-            palette={palette}
-            variant="ghost"
-            size="md"
-            onPress={toggleLang}
-            style={{ marginLeft: 'auto', paddingHorizontal: SPACING.md }}
-          >
-            {lang === 'ur' ? 'English' : 'اردو'}
-          </Button>
-        </View>
-
-        <View
-          style={[
-            styles.heroCard,
-            {
-              backgroundColor: palette.surface,
-              borderColor: palette.border,
-            },
-          ]}
-        >
-          <Text
-            style={{
-              color: palette.text,
-              ...TYPO.title,
-              fontFamily: 'Jakarta-Bold',
-            }}
-          >
-            {t('onboardingTitle', lang)}
-          </Text>
-          <Text
-            style={{
-              color: palette.textSecondary,
-              ...TYPO.bodyLg,
-              marginTop: SPACING.sm,
-            }}
-          >
-            {t('onboardingBody', lang)}
-          </Text>
-        </View>
-
-        <FeatureRow
-          palette={palette}
-          icon={<Eye color={palette.primary} size={22} strokeWidth={2} />}
-          title={lang === 'ur' ? 'لائیو کیمرہ ویژن' : 'Live camera vision'}
-          body={
-            lang === 'ur'
-              ? 'کیمرہ مسلسل منظر کو سمجھتا ہے اور نئی چیزیں بتاتا ہے۔'
-              : 'The camera continuously understands the scene and announces new objects.'
-          }
-        />
-        <FeatureRow
-          palette={palette}
-          icon={<Mic color={palette.secondary} size={22} strokeWidth={2} />}
-          title={lang === 'ur' ? 'دو زبانی آواز' : 'Bilingual voice'}
-          body={
-            lang === 'ur'
-              ? 'اردو اور انگریزی دونوں میں بولیں اور سنیں۔'
-              : 'Speak and hear in both Urdu and English.'
-          }
-        />
-        <FeatureRow
-          palette={palette}
-          icon={
-            <ShieldCheck color={palette.success} size={22} strokeWidth={2} />
-          }
-          title={lang === 'ur' ? 'پرائیویسی فرسٹ' : 'Privacy first'}
-          body={
-            lang === 'ur'
-              ? 'ایک ٹیپ کے بغیر مائیکروفون کبھی نہیں چلتا۔'
-              : 'The microphone never activates without a tap.'
-          }
-        />
-
-        <View
-          style={[
-            styles.notice,
-            {
-              backgroundColor: palette.primarySoft,
-              borderColor: palette.primary,
-            },
-          ]}
-        >
-          <Sparkles color={palette.primary} size={18} strokeWidth={2} />
-          <Text
-            style={{
-              color: palette.text,
-              ...TYPO.body,
-              marginLeft: SPACING.sm,
-              flex: 1,
-            }}
-          >
-            {t('onboardingPermission', lang)}
-          </Text>
-        </View>
-
-        <View
-          style={[
-            styles.notice,
-            {
-              backgroundColor: palette.surface,
-              borderColor: palette.warning,
-            },
-          ]}
-        >
-          <ShieldCheck color={palette.warning} size={18} strokeWidth={2} />
-          <Text
-            style={{
-              color: palette.textSecondary,
-              ...TYPO.body,
-              marginLeft: SPACING.sm,
-              flex: 1,
-            }}
-          >
-            {t('onboardingSafety', lang)}
-          </Text>
-        </View>
-
-        <View style={{ height: SPACING.lg }} />
-
-        <Button
-          palette={palette}
-          size="lg"
-          onPress={finish}
-          icon={<ArrowRight color="#fff" size={22} strokeWidth={2.2} />}
-        >
-          {t('getStarted', lang)}
-        </Button>
-
-        <Text
-          style={{
-            color: palette.textMuted,
-            ...TYPO.caption,
-            textAlign: 'center',
-            marginTop: SPACING.md,
-          }}
-        >
-          {t('disclaimer', lang)}
-        </Text>
-      </ScrollView>
-    </SafeAreaView>
-  );
+        <Text style={[styles.number,{color:palette.textMuted}]}>{feature.n}</Text>
+      </View>;
+    })}
+   </View>
+   <Pressable accessibilityRole="button" accessibilityLabel={lang==='ur'?'تعارف سنیں':'Hear the introduction'} onPress={()=>{
+     speak(lang==='ur'?'نظر ساتھی میں خوش آمدید۔ یہاں کیمرہ، آواز اور ڈیمو چیک پوائنٹس موجود ہیں۔':'Welcome. NazarSaathi has a camera preview, spoken responses and demo checkpoints. Actual object detection and native speech recognition still need implementation.');
+   }} style={[styles.hear,{backgroundColor:palette.primarySoft,borderColor:palette.border}]}>
+     <Headphones color={palette.primary} size={21}/>
+     <View style={{flex:1}}><Text style={[styles.hearTitle,{color:palette.text}]}>{lang==='ur'?'تعارف سنیں':'Hear this introduction'}</Text><Text style={[styles.hearBody,{color:palette.textSecondary}]}>{lang==='ur'?'آواز سننے کے لیے ٹیپ کریں':'Tap for a spoken guide'}</Text></View>
+     <Volume2 color={palette.primary} size={19}/>
+   </Pressable>
+   <View style={[styles.notice,{borderColor:palette.border}]}>
+    <ShieldCheck color={palette.primary} size={19}/>
+    <Text style={[styles.noticeText,{color:palette.textSecondary}]}>{lang==='ur'?'تحقیقی نمونہ ہے، مصدقہ نقل و حرکت کا آلہ نہیں۔ کیمرہ کی شناخت اور مائیکروفون کی خصوصیات ابھی مکمل نہیں۔':'Research prototype, not a mobility-safety aid. Native object detection and microphone speech recognition are not yet connected.'}</Text>
+   </View>
+   <Pressable accessibilityRole="button" accessibilityLabel={lang==='ur'?'شروع کریں':'Get started'}
+    onPress={finish} style={({pressed})=>[styles.cta,{backgroundColor:palette.primary,opacity:pressed?.83:1}]}>
+    <Text style={[styles.ctaText,{color:palette.primary==='#8CF4D1'?'#063E34':'#FFFFFF'}]}>{lang==='ur'?'شروع کریں':'Get started'}</Text>
+    <ArrowRight color={palette.primary==='#8CF4D1'?'#063E34':'#FFFFFF'} size={22}/>
+   </Pressable>
+ </ScrollView></SafeAreaView>;
 }
-
-function FeatureRow({
-  palette,
-  icon,
-  title,
-  body,
-}: {
-  palette: Palette;
-  icon: React.ReactNode;
-  title: string;
-  body: string;
-}) {
-  return (
-    <View
-      style={[
-        styles.featureRow,
-        {
-          backgroundColor: palette.surface,
-          borderColor: palette.border,
-        },
-      ]}
-    >
-      <View
-        style={[
-          styles.featureIcon,
-          { backgroundColor: palette.background },
-        ]}
-      >
-        {icon}
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text
-          style={{ color: palette.text, ...TYPO.h3, fontFamily: 'Jakarta-Bold' }}
-        >
-          {title}
-        </Text>
-        <Text
-          style={{
-            color: palette.textSecondary,
-            ...TYPO.caption,
-            marginTop: 2,
-          }}
-        >
-          {body}
-        </Text>
-      </View>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  scroll: {
-    padding: SPACING.lg,
-    paddingBottom: SPACING.xxl,
-    gap: SPACING.md,
-  },
-  header: { alignItems: 'center', marginTop: SPACING.lg, marginBottom: SPACING.sm },
-  logoBadge: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  langSwitch: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    gap: SPACING.sm,
-  },
-  heroCard: {
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    padding: SPACING.lg,
-  },
-  featureRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    padding: SPACING.md,
-    gap: SPACING.md,
-  },
-  featureIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  notice: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    padding: SPACING.md,
-  },
+const styles=StyleSheet.create({
+ page:{paddingHorizontal:19,paddingTop:10,paddingBottom:34},
+ top:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:20},
+ logo:{height:44,width:44,borderRadius:15,backgroundColor:'#DEF5ED',alignItems:'center',justifyContent:'center'},
+ steps:{flexDirection:'row',gap:5,alignItems:'center'},stepActive:{height:6,width:26,borderRadius:6,backgroundColor:'#1C9B7E'},stepRest:{height:6,width:7,borderRadius:6,backgroundColor:'#C3D6D2'},
+ switch:{borderWidth:1,borderRadius:13,flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:12,minHeight:44},
+ hero:{padding:22,borderRadius:32,overflow:'hidden',borderWidth:1,borderColor:'#28535B'},
+ heroEyebrow:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8},
+ heroEyebrowText:{fontFamily:'Jakarta-Bold',fontSize:9,letterSpacing:1.5,color:'#A7EEDA'},
+ bigTitle:{fontFamily:'Jakarta-ExtraBold',color:'#F8FFFC',fontSize:33,lineHeight:41,letterSpacing:-1.3,textAlign:'center',marginTop:1},
+ bigCaption:{fontFamily:'Jakarta-Regular',fontSize:13,lineHeight:22,color:'#B8D3D4',textAlign:'center',marginTop:13},
+ pill:{alignSelf:'center',flexDirection:'row',gap:8,alignItems:'center',marginTop:19,paddingVertical:9,paddingHorizontal:11,backgroundColor:'rgba(170,245,216,.12)',borderRadius:30},
+ pillText:{color:'#B8E7D8',fontSize:8,letterSpacing:1.1,fontFamily:'Jakarta-Bold'},
+ section:{marginTop:29,gap:11},
+ kicker:{fontFamily:'Jakarta-Bold',fontSize:10,letterSpacing:1.8},
+ title:{fontFamily:'Jakarta-ExtraBold',fontSize:22,lineHeight:31,letterSpacing:-.7,marginBottom:6},
+ feature:{flexDirection:'row',alignItems:'center',gap:12,borderWidth:1,borderRadius:20,padding:13,minHeight:79},
+ featureIcon:{height:47,width:47,borderRadius:15,alignItems:'center',justifyContent:'center'},
+ featureTitle:{fontFamily:'Jakarta-Bold',fontSize:14,lineHeight:21},
+ featureBody:{fontSize:12,lineHeight:18,marginTop:3},
+ number:{fontFamily:'Jakarta-Bold',fontSize:11},
+ hear:{borderRadius:19,borderWidth:1,marginTop:16,padding:15,flexDirection:'row',alignItems:'center',gap:12,minHeight:65},
+ hearTitle:{fontFamily:'Jakarta-Bold',fontSize:13},hearBody:{fontSize:11,marginTop:4},
+ notice:{borderTopWidth:1,flexDirection:'row',gap:10,marginTop:18,paddingVertical:14,alignItems:'flex-start'},
+ noticeText:{fontSize:11,lineHeight:18,flex:1},
+ cta:{marginTop:8,borderRadius:20,minHeight:62,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:12},
+ ctaText:{fontFamily:'Jakarta-ExtraBold',fontSize:17}
 });

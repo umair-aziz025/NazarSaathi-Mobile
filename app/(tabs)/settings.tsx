@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   Sparkles,
   Mic,
+  ChevronRight,
 } from 'lucide-react-native';
 import { useAppSettings, useLang } from '@/hooks/useAppSettings';
 import { SegmentedItem } from '@/components/SegmentedItem';
@@ -130,18 +131,19 @@ export default function SettingsScreen() {
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
       >
+        <Text style={{fontFamily:'Jakarta-Bold',fontSize:10,letterSpacing:1.9,color:palette.primary}}>04 / PERSONALIZE</Text>
         <View style={styles.headerRow}>
-          <SettingsIcon color={palette.primary} size={26} strokeWidth={2.2} />
-          <Text
-            style={{
-              color: palette.text,
-              ...TYPO.title,
-              fontFamily: 'Jakarta-ExtraBold',
-              marginLeft: SPACING.sm,
-            }}
-          >
-            {t('settings', lang)}
-          </Text>
+          <View style={{flex:1}}>
+            <Text style={{color:palette.text,fontFamily:'Jakarta-ExtraBold',fontSize:29,letterSpacing:-1}}>
+              {lang==='ur'?'آپ کی ترتیبات':'Make it yours.'}
+            </Text>
+            <Text style={{color:palette.textSecondary,fontSize:13,marginTop:6,lineHeight:21}}>
+              {lang==='ur'?'اپنی پسند کا انداز اور زبان منتخب کریں۔':'Your comfort, language and preferences.'}
+            </Text>
+          </View>
+          <View style={{width:48,height:48,borderRadius:16,alignItems:'center',justifyContent:'center',backgroundColor:palette.primarySoft}}>
+            <SettingsIcon color={palette.primary} size={23} strokeWidth={2} />
+          </View>
         </View>
 
         <Card palette={palette} elevated style={{ marginTop: SPACING.md }}>
@@ -387,8 +389,8 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scroll: { padding: SPACING.lg, paddingBottom: SPACING.xxl },
-  headerRow: { flexDirection: 'row', alignItems: 'center', marginTop: SPACING.sm },
+  scroll: { paddingHorizontal: 18, paddingTop: 15, paddingBottom: 135 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', marginTop: 7, marginBottom: 14, gap: 12 },
   segRow: { flexDirection: 'row', gap: SPACING.sm },
   toggleRow: {
     flexDirection: 'row',

@@ -8,8 +8,11 @@ import {
   Platform,
   Animated,
   Easing,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import {
   Mic,
   MicOff,
@@ -18,6 +21,7 @@ import {
   ChevronRight,
   AlertTriangle,
   ListChecks,
+  Send, Headphones, AudioLines, ArrowRight, ShieldAlert, Keyboard,
 } from 'lucide-react-native';
 import { useAppSettings, useLang } from '@/hooks/useAppSettings';
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
@@ -44,6 +48,8 @@ export default function VoiceScreen() {
     systemDark,
   } = useAppSettings();
   const lang = useLang();
+  const router = useRouter();
+  const [typed, setTyped] = useState('');
   const sr = useSpeechRecognition(lang);
   const [history, setHistory] = useState<LogEntry[]>([]);
   const [showCommands, setShowCommands] = useState(false);
@@ -163,7 +169,9 @@ export default function VoiceScreen() {
         case 'capture':
         case 'take_picture_read':
         case 'read_this':
-          confirm(t('photoCaptured', 'en'), t('photoCaptured', 'ur'));
+          router.push('/vision');
+          confirm('Opening the camera. Tap Capture to take a real photo. Automatic object reading is not connected yet.',
+            'کیمرہ کھول رہا ہوں۔ حقیقی شناخت ابھی منسلک نہیں۔');
           break;
         case 'available_functions':
           speak(
@@ -201,7 +209,7 @@ export default function VoiceScreen() {
       }
       hapticNotify(action !== 'unrecognized' && action !== 'noop');
     },
-    [update, announceLocalized, speak, lang]
+    [update, announceLocalized, speak, lang, router]
   );
 
   // Handle a finalized transcript.
@@ -227,293 +235,153 @@ export default function VoiceScreen() {
   }, [sr, stopSpeaking]);
 
   const unsupportedOnNative = Platform.OS !== 'web' && !sr.supported;
+  const submitText = (value: string) => {
+    const phrase=value.trim();if(!phrase)return;
+    haptic('light');
+    const parsed=parseVoiceCommand(phrase,lang);
+    setHistory(h=>[{text:phrase,action:parsed.action,matched:parsed.matched,time:Date.now()},...h].slice(0,8));
+    logUsage('typed_command',lang,parsed.action);
+    dispatchCommand(parsed.action,parsed.rawText);
+    setTyped('');
+  };
 
   return (
-    <SafeAreaView
-      style={[styles.container, { backgroundColor: palette.background }]}
-      edges={['top']}
-    >
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
-      >
-        <Text
-          style={{
-            color: palette.text,
-            ...TYPO.title,
-            fontFamily: 'Jakarta-ExtraBold',
-          }}
-        >
-          {t('voiceCompanionTitle', lang)}
-        </Text>
-        <Text
-          style={{
-            color: palette.textSecondary,
-            ...TYPO.body,
-            marginTop: SPACING.xs,
-          }}
-        >
-          {t('voiceCompanionBody', lang)}
-        </Text>
+   <SafeAreaView edges={['top']} style={{flex:1,backgroundColor:palette.background}}>
+    <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
+      <View style={styles.titleRow}>
+       <View><Text style={[styles.kicker,{color:palette.primary}]}>02 / VOICE STUDIO</Text>
+         <Text style={[styles.title,{color:palette.text}]}>{lang==='ur'?'آواز ساتھی':'Voice companion'}</Text>
+         <Text style={[styles.subtitle,{color:palette.textSecondary}]}>{lang==='ur'?'آپ کی زبان، آپ کا اختیار':'Your words. Your way.'}</Text>
+       </View>
+       <View style={[styles.audioIcon,{backgroundColor:palette.primarySoft}]}><AudioLines color={palette.primary} size={24}/></View>
+      </View>
 
-        <View style={styles.micStage}>
-          <Pressable onPress={onMicTap} disabled={unsupportedOnNative}>
-            <Animated.View
-              style={[
-                styles.micRing,
-                {
-                  borderColor: sr.listening ? palette.primary : palette.border,
-                  backgroundColor: sr.listening
-                    ? palette.primarySoft
-                    : palette.surface,
-                  transform: [
-                    {
-                      scale: pulse.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [1, 1.08],
-                      }),
-                    },
-                  ],
-                },
-              ]}
-            >
-              {sr.listening ? (
-                <Mic color={palette.primary} size={44} strokeWidth={2.2} />
-              ) : (
-                <Mic color={palette.textSecondary} size={44} strokeWidth={2} />
-              )}
-            </Animated.View>
+      <LinearGradient colors={['#163F44','#14243A','#0B1829']} style={styles.voiceHero}>
+       <View style={styles.liveRow}><View style={[styles.dot,{backgroundColor:sr.listening?'#95F9CF':'#90A5B1'}]}/>
+        <Text style={styles.liveLabel}>{sr.listening?'LISTENING':'VOICE INTERFACE'}</Text></View>
+       <View style={styles.micStage}>
+        <Animated.View style={[styles.micOuter,{
+          transform:[{scale:pulse.interpolate({inputRange:[0,1],outputRange:[1,1.09]})}],
+          borderColor:sr.listening?'#B5FFE4':'rgba(158,245,213,.24)'}]}>
+          <Pressable accessibilityRole="button"
+            accessibilityLabel={unsupportedOnNative?'Native microphone recognition is not yet connected':sr.listening?'Stop microphone':'Start microphone recognition'}
+            disabled={unsupportedOnNative}
+            onPress={sr.listening?sr.stop:onMicTap}
+            style={({pressed})=>[styles.micInner,{backgroundColor:sr.listening?'#8CF3D0':'#C8FFE8',opacity:unsupportedOnNative?.48:pressed?.85:1}]}>
+             {sr.listening?<Mic color="#0B463C" size={42} strokeWidth={2}/>:<MicOff color="#0B463C" size={39} strokeWidth={1.9}/>}
           </Pressable>
-          <Text
-            style={{
-              color: sr.listening ? palette.primary : palette.textSecondary,
-              ...TYPO.h3,
-              marginTop: SPACING.md,
-            }}
-          >
-            {sr.listening ? t('listening', lang) : t('notListening', lang)}
-          </Text>
-          <Text
-            style={{
-              color: palette.textMuted,
-              ...TYPO.caption,
-              marginTop: 4,
-              textAlign: 'center',
-            }}
-          >
-            {t('sayToHearMenu', lang)}
-          </Text>
-        </View>
+        </Animated.View>
+        <Text style={styles.micTitle}>{unsupportedOnNative?(lang==='ur'?'وائس ان پٹ ابھی دستیاب نہیں':'Native listening coming soon'):(sr.listening?(lang==='ur'?'سن رہا ہوں':'Listening now'):(lang==='ur'?'بولنے کے لیے ٹیپ کریں':'Tap to speak'))}</Text>
+        <Text style={styles.micCaption}>{unsupportedOnNative?
+          (lang==='ur'?'آپ ابھی ٹائپ کر کے کمانڈ دے سکتے ہیں۔':'Voice-to-text needs a native speech recognition module. Try typed commands below.'):
+          (lang==='ur'?'حکم دیں، پھر نتیجہ سنیں':'Speak a command, then hear the response.')}</Text>
+       </View>
+       <View style={styles.voiceFooter}><AudioLines color="#9EF4D3" size={18}/><Text style={styles.voiceFooterText}>URDU + ENGLISH OUTPUT</Text><View style={styles.waveBars}><View style={[styles.waveBar,{height:7}]}/><View style={[styles.waveBar,{height:18}]}/><View style={[styles.waveBar,{height:12}]}/><View style={[styles.waveBar,{height:23}]}/><View style={[styles.waveBar,{height:9}]}/></View></View>
+      </LinearGradient>
 
-        {unsupportedOnNative ? (
-          <Card
-            palette={palette}
-            elevated
-            style={{ marginTop: SPACING.md }}
-          >
-            <View style={styles.warnRow}>
-              <AlertTriangle color={palette.warning} size={18} strokeWidth={2} />
-              <Text
-                style={{
-                  color: palette.textSecondary,
-                  ...TYPO.body,
-                  marginLeft: SPACING.sm,
-                  flex: 1,
-                }}
-              >
-                {t('micBlocked', lang)}
-              </Text>
-            </View>
-          </Card>
-        ) : null}
+      {unsupportedOnNative?<View style={[styles.notice,{borderColor:palette.border,backgroundColor:palette.primarySoft}]}>
+        <ShieldAlert color={palette.primary} size={20}/>
+        <Text style={[styles.noticeText,{color:palette.textSecondary}]}>{lang==='ur'?'اس Bolt ایپ میں موبائل مائیکروفون سے الفاظ کی شناخت ابھی تیار نہیں۔ نیچے لکھ کر کمانڈ دیں یا TalkBack استعمال کریں۔':'This Bolt prototype has no native speech-to-text integration yet. Use the command field below; spoken replies use the device TTS service.'}</Text>
+      </View>:null}
+      {sr.error?<View style={[styles.notice,{borderColor:palette.border,backgroundColor:palette.surface}]}>
+       <ShieldAlert color={palette.warning} size={20}/><Text style={[styles.noticeText,{color:palette.textSecondary}]}>{String(sr.error)}</Text>
+      </View>:null}
 
-        {sr.transcript ? (
-          <Card palette={palette} elevated style={{ marginTop: SPACING.md }}>
-            <Text style={{ color: palette.textMuted, ...TYPO.micro }}>
-              {t('lastHeard', lang)}
-            </Text>
-            <Text
-              style={{
-                color: palette.text,
-                ...TYPO.bodyLg,
-                marginTop: 4,
-              }}
-            >
-              {sr.transcript}
-            </Text>
-          </Card>
-        ) : null}
+      <View style={styles.sectionRow}><Text style={[styles.sectionTitle,{color:palette.text}]}>{lang==='ur'?'ایک کمانڈ لکھیں':'Ask NazarSaathi'}</Text><Keyboard color={palette.primary} size={21}/></View>
+      <View style={[styles.commandBox,{backgroundColor:palette.surface,borderColor:palette.border}]}>
+       <TextInput style={[styles.textInput,{color:palette.text}]} value={typed} onChangeText={setTyped}
+        placeholder={lang==='ur'?'مثلاً، انگریزی بولو':'e.g. Speak Urdu or flip camera'}
+        placeholderTextColor={palette.textMuted}
+        accessibilityLabel={lang==='ur'?'کمانڈ لکھیں':'Type a voice command'}
+        returnKeyType="send" onSubmitEditing={()=>submitText(typed)}/>
+       <Pressable accessibilityRole="button" accessibilityLabel="Send command" onPress={()=>submitText(typed)}
+        style={[styles.send,{backgroundColor:palette.primary}]}>
+        <Send color={palette.primary==='#8CF4D1'?'#09382C':'#FFFFFF'} size={20}/>
+       </Pressable>
+      </View>
 
-        <View style={styles.historyHeader}>
-          <Text style={{ color: palette.text, ...TYPO.h3 }}>
-            {lang === 'ur' ? 'حالیہ احکامات' : 'Recent commands'}
-          </Text>
-          <Pressable
-            onPress={() => {
-              haptic('light');
-              setShowCommands((v) => !v);
-            }}
-          >
-            <View style={styles.commandsToggle}>
-              <ListChecks color={palette.primary} size={16} strokeWidth={2} />
-              <Text style={{ color: palette.primary, ...TYPO.label }}>
-                {showCommands
-                  ? lang === 'ur'
-                    ? 'چھپائیں'
-                    : 'Hide'
-                  : lang === 'ur'
-                  ? 'سب دیکھیں'
-                  : 'Show all'}
-              </Text>
-            </View>
-          </Pressable>
-        </View>
+      <View style={styles.sectionRow}><Text style={[styles.sectionTitle,{color:palette.text}]}>{lang==='ur'?'فوری احکام':'Try a command'}</Text>
+       <Headphones color={palette.primary} size={19}/></View>
+      <View style={styles.suggestions}>
+       {[
+        {en:'Speak Urdu',ur:'اردو بولو'},
+        {en:'Flip camera',ur:'کیمرہ پلٹیں'},
+        {en:'Pause descriptions',ur:'بیان بند کرو'},
+        {en:'Current settings',ur:'موجودہ ترتیبات'}
+       ].map((item)=><Pressable key={item.en} accessibilityRole="button"
+          accessibilityLabel={lang==='ur'?item.ur:item.en} onPress={()=>submitText(lang==='ur'?item.ur:item.en)}
+          style={({pressed})=>[styles.suggestion,{backgroundColor:palette.surface,borderColor:palette.border,opacity:pressed?.79:1}]}>
+          <Text style={{fontFamily:'Jakarta-Bold',fontSize:12,color:palette.text,flex:1}}>{lang==='ur'?item.ur:item.en}</Text>
+          <ArrowRight size={15} color={palette.primary}/>
+       </Pressable>)}
+      </View>
 
-        {history.length === 0 ? (
-          <Text style={{ color: palette.textMuted, ...TYPO.caption }}>
-            {lang === 'ur' ? 'ابھی کوئی حکم نہیں۔' : 'No commands yet.'}
-          </Text>
-        ) : (
-          <View style={{ gap: SPACING.xs }}>
-            {history.map((h, i) => (
-              <View
-                key={`${h.time}-${i}`}
-                style={[
-                  styles.historyRow,
-                  {
-                    backgroundColor: palette.surface,
-                    borderColor: palette.border,
-                  },
-                ]}
-              >
-                <View style={styles.historyTextWrap}>
-                  <Text
-                    style={{ color: palette.text, ...TYPO.body }}
-                    numberOfLines={1}
-                  >
-                    {h.text}
-                  </Text>
-                  <Text style={{ color: palette.textMuted, ...TYPO.micro }}>
-                    {h.matched ? h.action : t('unrecognized', lang)}
-                  </Text>
-                </View>
-                <View
-                  style={[
-                    styles.dot,
-                    {
-                      backgroundColor: h.matched
-                        ? palette.success
-                        : palette.error,
-                    },
-                  ]}
-                />
-              </View>
-            ))}
-          </View>
-        )}
+      {sr.transcript?<Card palette={palette} style={{marginTop:14}}>
+        <Text style={{fontSize:11,color:palette.textMuted,fontFamily:'Jakarta-Bold'}}>LAST RECOGNIZED</Text>
+        <Text style={{fontSize:15,color:palette.text,marginTop:6}}>{sr.transcript}</Text>
+      </Card>:null}
 
-        {showCommands ? (
-          <Card palette={palette} elevated style={{ marginTop: SPACING.md }}>
-            <Text style={{ color: palette.text, ...TYPO.h3, marginBottom: SPACING.sm }}>
-              {t('availableCommands', lang)}
-            </Text>
-            <View style={{ gap: SPACING.xs }}>
-              {ALL_COMMAND_PHRASES.map((c, i) => (
-                <View
-                  key={`${c.en}-${i}`}
-                  style={[
-                    styles.cmdRow,
-                    { borderColor: palette.border },
-                  ]}
-                >
-                  <Text style={{ color: palette.text, ...TYPO.body }}>
-                    {lang === 'ur' ? c.ur : c.en}
-                  </Text>
-                  <ChevronRight
-                    color={palette.textMuted}
-                    size={16}
-                    strokeWidth={2}
-                  />
-                </View>
-              ))}
-            </View>
-          </Card>
-        ) : null}
-
-        <View style={{ height: SPACING.xxl }} />
-      </ScrollView>
-
-      {speaking ? (
-        <Pressable
-          onPress={stopSpeaking}
-          style={[styles.speakingPill, { backgroundColor: palette.primary }]}
-        >
-          <Volume2 color="#fff" size={14} strokeWidth={2} />
-          <Text style={{ color: '#fff', ...TYPO.micro }}>
-            {lang === 'ur' ? 'بولنا بند کریں' : 'Stop speaking'}
-          </Text>
-        </Pressable>
-      ) : null}
-    </SafeAreaView>
+      <View style={styles.sectionRow}>
+       <Text style={[styles.sectionTitle,{color:palette.text}]}>{lang==='ur'?'گزشتہ احکام':'Recent commands'}</Text>
+       <Pressable accessibilityRole="button" accessibilityLabel="Show available commands"
+        onPress={()=>setShowCommands(v=>!v)} style={{padding:8}}>
+        <Text style={{fontSize:12,fontFamily:'Jakarta-Bold',color:palette.primary}}>{showCommands?'Hide all':'View all'}</Text></Pressable>
+      </View>
+      {history.length===0?<View style={[styles.emptyHistory,{borderColor:palette.border,backgroundColor:palette.surface}]}>
+       <Sparkles color={palette.primary} size={23}/>
+       <Text style={{fontSize:13,color:palette.textSecondary,textAlign:'center',marginTop:9}}>
+        {lang==='ur'?'ابھی کوئی حکم نہیں۔ پہلا حکم آزمائیں۔':'Your conversations begin here.'}
+       </Text>
+      </View>:history.map((item,i)=><View key={item.time+'-'+i} style={[styles.logRow,{backgroundColor:palette.surface,borderColor:palette.border}]}>
+         <View style={[styles.logDot,{backgroundColor:item.matched?palette.success:palette.error}]}/>
+         <View style={{flex:1}}><Text style={{color:palette.text,fontSize:14,fontFamily:'Jakarta-Bold'}}>{item.text}</Text>
+          <Text style={{color:palette.textMuted,fontSize:11,marginTop:4}}>{item.action}</Text></View>
+        </View>)}
+      {showCommands?<Card palette={palette} style={{marginTop:12}}>
+       <Text style={[styles.sectionTitle,{color:palette.text,marginBottom:12}]}>{lang==='ur'?'تمام کمانڈز':'Available commands'}</Text>
+       {ALL_COMMAND_PHRASES.map((item,i)=><View key={i} style={[styles.libraryRow,{borderBottomColor:palette.border}]}>
+         <Text style={{fontSize:13,color:palette.text,flex:1}}>{lang==='ur'?item.ur:item.en}</Text><ChevronRight color={palette.textMuted} size={16}/>
+       </View>)}
+      </Card>:null}
+      {speaking?<Pressable accessibilityRole="button" accessibilityLabel="Stop speech output" onPress={stopSpeaking}
+       style={[styles.stopSpeech,{backgroundColor:palette.primarySoft}]}>
+       <Volume2 color={palette.primary} size={18}/><Text style={{color:palette.primary,fontFamily:'Jakarta-Bold'}}>Stop speaking</Text>
+      </Pressable>:null}
+      <View style={{height:105}}/>
+    </ScrollView>
+   </SafeAreaView>
   );
-}
 
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  scroll: { padding: SPACING.lg, paddingBottom: SPACING.xxl },
-  micStage: {
-    alignItems: 'center',
-    marginTop: SPACING.xl,
-    marginBottom: SPACING.lg,
-  },
-  micRing: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    borderWidth: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  warnRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  historyHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: SPACING.lg,
-    marginBottom: SPACING.sm,
-  },
-  commandsToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  historyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-  },
-  historyTextWrap: { flex: 1 },
-  dot: { width: 10, height: 10, borderRadius: 5, marginLeft: SPACING.sm },
-  cmdRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: SPACING.sm,
-    borderBottomWidth: 1,
-  },
-  speakingPill: {
-    position: 'absolute',
-    bottom: SPACING.lg,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-    borderRadius: RADIUS.pill,
-    gap: SPACING.xs,
-  },
+const styles=StyleSheet.create({
+ page:{paddingHorizontal:18,paddingTop:12,paddingBottom:18},
+ titleRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:19},
+ kicker:{fontFamily:'Jakarta-Bold',fontSize:10,letterSpacing:1.5},
+ title:{fontFamily:'Jakarta-ExtraBold',fontSize:29,lineHeight:38,letterSpacing:-1,marginTop:6},
+ subtitle:{fontSize:13,marginTop:3},
+ audioIcon:{width:48,height:48,borderRadius:16,alignItems:'center',justifyContent:'center'},
+ voiceHero:{borderRadius:29,padding:20,borderWidth:1,borderColor:'#35575B',overflow:'hidden'},
+ liveRow:{flexDirection:'row',alignItems:'center',gap:8},
+ dot:{width:7,height:7,borderRadius:4},
+ liveLabel:{fontFamily:'Jakarta-Bold',fontSize:9,color:'#A9DDCA',letterSpacing:1.6},
+ micStage:{alignItems:'center',marginTop:22,marginBottom:27},
+ micOuter:{width:158,height:158,borderRadius:80,borderWidth:1,alignItems:'center',justifyContent:'center',backgroundColor:'rgba(128,248,202,.05)'},
+ micInner:{width:114,height:114,borderRadius:60,alignItems:'center',justifyContent:'center'},
+ micTitle:{fontFamily:'Jakarta-ExtraBold',fontSize:19,color:'#F7FFFD',marginTop:21,textAlign:'center'},
+ micCaption:{fontSize:12,lineHeight:19,textAlign:'center',color:'#B9CFD2',marginTop:7,maxWidth:270},
+ voiceFooter:{flexDirection:'row',alignItems:'center',gap:10,borderTopWidth:1,borderTopColor:'rgba(169,244,216,.16)',paddingTop:17},
+ voiceFooterText:{color:'#B5E8D4',fontFamily:'Jakarta-Bold',fontSize:9,letterSpacing:1.1,flex:1},
+ waveBars:{flexDirection:'row',gap:3,alignItems:'center'},waveBar:{backgroundColor:'#9BF2CE',width:3,borderRadius:3},
+ notice:{flexDirection:'row',gap:11,alignItems:'flex-start',borderWidth:1,borderRadius:17,padding:15,marginTop:13},
+ noticeText:{flex:1,fontSize:12,lineHeight:20},
+ sectionRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:23,marginBottom:11},
+ sectionTitle:{fontFamily:'Jakarta-ExtraBold',fontSize:17,letterSpacing:-.3},
+ commandBox:{flexDirection:'row',alignItems:'center',borderRadius:17,borderWidth:1,paddingLeft:14,paddingRight:6,minHeight:59,gap:9},
+ textInput:{flex:1,minWidth:0,fontSize:13,minHeight:53,paddingVertical:12},
+ send:{width:46,height:46,borderRadius:13,alignItems:'center',justifyContent:'center'},
+ suggestions:{flexDirection:'row',flexWrap:'wrap',gap:9,justifyContent:'space-between'},
+ suggestion:{width:'48.5%',flexDirection:'row',alignItems:'center',minHeight:54,borderWidth:1,borderRadius:14,padding:12,gap:5},
+ emptyHistory:{alignItems:'center',justifyContent:'center',padding:22,borderWidth:1,borderRadius:18},
+ logRow:{flexDirection:'row',alignItems:'center',gap:12,borderWidth:1,borderRadius:16,padding:15,marginBottom:9},
+ logDot:{width:9,height:9,borderRadius:6},libraryRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:10,paddingVertical:11,borderBottomWidth:1},
+ stopSpeech:{flexDirection:'row',alignItems:'center',alignSelf:'center',borderRadius:16,gap:9,paddingHorizontal:16,paddingVertical:12,marginTop:16}
 });

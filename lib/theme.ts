@@ -1,124 +1,88 @@
 import { ThemeMode } from './types';
 
 export type Palette = {
-  background: string;
-  backgroundAlt: string;
-  gradientFrom: string;
-  gradientTo: string;
-  surface: string;
-  surfaceElevated: string;
-  surfaceGlass: string;
-  primary: string;
-  primarySoft: string;
-  primaryDeep: string;
-  secondary: string;
-  accent: string;
-  success: string;
-  warning: string;
-  error: string;
-  text: string;
-  textSecondary: string;
-  textMuted: string;
-  border: string;
-  borderSoft: string;
-  overlay: string;
-  shadowColor: string;
-  shadowOpacity: number;
-  glowOpacity: number;
+  background: string; backgroundAlt: string; gradientFrom: string; gradientTo: string;
+  surface: string; surfaceElevated: string; surfaceGlass: string;
+  primary: string; primarySoft: string; primaryDeep: string; secondary: string;
+  accent: string; success: string; warning: string; error: string;
+  text: string; textSecondary: string; textMuted: string;
+  border: string; borderSoft: string; overlay: string; shadowColor: string;
+  shadowOpacity: number; glowOpacity: number;
 };
 
 export const LIGHT: Palette = {
-  background: '#F4F6F9',
-  backgroundAlt: '#E9EEF5',
-  gradientFrom: '#FAFBFD',
-  gradientTo: '#E7EDF6',
+  background: '#F5F8F7',
+  backgroundAlt: '#ECF3F1',
+  gradientFrom: '#F9FBFC',
+  gradientTo: '#E9F5F2',
   surface: '#FFFFFF',
   surfaceElevated: '#FFFFFF',
-  surfaceGlass: 'rgba(255,255,255,0.72)',
-  primary: '#0E8A83',
-  primarySoft: '#DFF3F1',
-  primaryDeep: '#0A6B66',
-  secondary: '#2A63C9',
-  accent: '#E8833A',
-  success: '#1F9D5B',
-  warning: '#C77700',
-  error: '#D64541',
-  text: '#101828',
-  textSecondary: '#475467',
-  textMuted: '#8A94A6',
-  border: '#E4E9F0',
-  borderSoft: '#EEF2F7',
-  overlay: 'rgba(16,24,40,0.5)',
-  shadowColor: '#0E1B2C',
-  shadowOpacity: 0.08,
-  glowOpacity: 0.16,
+  surfaceGlass: 'rgba(255,255,255,0.91)',
+  primary: '#087566',
+  primarySoft: '#E0F5EE',
+  primaryDeep: '#07584E',
+  secondary: '#6254CB',
+  accent: '#C96C3A',
+  success: '#147D63',
+  warning: '#A6650C',
+  error: '#C33B47',
+  text: '#102C33',
+  textSecondary: '#45616A',
+  textMuted: '#627B82',
+  border: '#DBE7E4',
+  borderSoft: '#EDF3F1',
+  overlay: 'rgba(8,22,29,0.79)',
+  shadowColor: '#183A3B',
+  shadowOpacity: 0.075,
+  glowOpacity: 0.18,
 };
 
 export const DARK: Palette = {
-  background: '#070D18',
-  backgroundAlt: '#0C1424',
-  gradientFrom: '#0B1424',
-  gradientTo: '#060A12',
-  surface: '#101A2C',
-  surfaceElevated: '#16233A',
-  surfaceGlass: 'rgba(22,35,58,0.66)',
-  primary: '#2BD9CD',
-  primarySoft: '#0F3835',
-  primaryDeep: '#0E9C93',
-  secondary: '#6E9BFF',
-  accent: '#F5A962',
-  success: '#38D39F',
-  warning: '#F0B33E',
-  error: '#F26B62',
-  text: '#F2F6FB',
-  textSecondary: '#AAB8CE',
-  textMuted: '#64748B',
-  border: '#1E2C46',
-  borderSoft: '#16223A',
-  overlay: 'rgba(0,0,0,0.65)',
+  background: '#071720',
+  backgroundAlt: '#0B222D',
+  gradientFrom: '#0D3037',
+  gradientTo: '#09141F',
+  surface: '#102733',
+  surfaceElevated: '#19333F',
+  surfaceGlass: 'rgba(17,42,53,0.91)',
+  primary: '#8CF4D1',
+  primarySoft: '#17433F',
+  primaryDeep: '#64D6B2',
+  secondary: '#B5A9FF',
+  accent: '#F4B181',
+  success: '#72E5BB',
+  warning: '#F1BE74',
+  error: '#FF8993',
+  text: '#F4FAFA',
+  textSecondary: '#BCD1D5',
+  textMuted: '#94AFB5',
+  border: '#2A4550',
+  borderSoft: '#1F3B47',
+  overlay: 'rgba(2,10,17,0.78)',
   shadowColor: '#000000',
-  shadowOpacity: 0.5,
-  glowOpacity: 0.32,
+  shadowOpacity: 0.32,
+  glowOpacity: 0.3,
 };
 
-// Resolve "system" against the device preference at the call site,
-// so callers always receive a concrete light/dark palette.
 export function paletteFor(theme: ThemeMode, systemDark: boolean): Palette {
-  const mode: 'light' | 'dark' =
-    theme === 'system' ? (systemDark ? 'dark' : 'light') : theme;
-  return mode === 'dark' ? DARK : LIGHT;
+  const dark = theme === 'system' ? systemDark : theme === 'dark';
+  return dark ? DARK : LIGHT;
 }
-
 export function isDark(theme: ThemeMode, systemDark: boolean): boolean {
   return theme === 'system' ? systemDark : theme === 'dark';
 }
 
-export const RADIUS = {
-  sm: 10,
-  md: 16,
-  lg: 22,
-  xl: 30,
-  pill: 999,
-};
-
-export const SPACING = {
-  xs: 4,
-  sm: 8,
-  md: 16,
-  lg: 24,
-  xl: 32,
-  xxl: 48,
-};
-
+export const RADIUS = { sm: 12, md: 18, lg: 25, xl: 32, pill: 999 };
+export const SPACING = { xs: 5, sm: 10, md: 16, lg: 22, xl: 30, xxl: 48 };
 export const TYPO = {
-  hero: { fontSize: 34, lineHeight: 40, fontWeight: '800' as const },
-  title: { fontSize: 26, lineHeight: 32, fontWeight: '700' as const },
-  h2: { fontSize: 20, lineHeight: 26, fontWeight: '700' as const },
-  h3: { fontSize: 17, lineHeight: 24, fontWeight: '600' as const },
-  body: { fontSize: 16, lineHeight: 24, fontWeight: '400' as const },
-  bodyLg: { fontSize: 18, lineHeight: 26, fontWeight: '400' as const },
-  label: { fontSize: 14, lineHeight: 20, fontWeight: '600' as const },
-  caption: { fontSize: 13, lineHeight: 18, fontWeight: '400' as const },
-  micro: { fontSize: 12, lineHeight: 16, fontWeight: '600' as const },
-  displayCta: { fontSize: 22, lineHeight: 28, fontWeight: '700' as const },
+  hero: { fontSize: 35, lineHeight: 43, fontWeight: '800' as const },
+  title: { fontSize: 29, lineHeight: 36, fontWeight: '800' as const },
+  h2: { fontSize: 21, lineHeight: 28, fontWeight: '700' as const },
+  h3: { fontSize: 17, lineHeight: 25, fontWeight: '700' as const },
+  body: { fontSize: 15, lineHeight: 24, fontWeight: '400' as const },
+  bodyLg: { fontSize: 17, lineHeight: 26, fontWeight: '400' as const },
+  label: { fontSize: 14, lineHeight: 21, fontWeight: '700' as const },
+  caption: { fontSize: 13, lineHeight: 20, fontWeight: '400' as const },
+  micro: { fontSize: 11, lineHeight: 17, fontWeight: '700' as const },
+  displayCta: { fontSize: 17, lineHeight: 24, fontWeight: '800' as const },
 };

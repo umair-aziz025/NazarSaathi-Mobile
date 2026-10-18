@@ -32,7 +32,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const { settings, update, reset, loaded } = useSettings();
   const { speak, stop, speaking } = useTextToSpeech(settings.language);
   const systemScheme = useColorScheme();
-  const systemDark = systemScheme !== 'light'; // default to dark when unknown
+  const systemDark = systemScheme === 'dark'; // prefer a bright accessible surface when the device has no preference
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
